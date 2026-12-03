@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INNESTO — DoctNasa&MrBorg</title>
+<style>
+/* VOICE: banco da laboratorio, preciso e asciutto
+   IDEA: una sega a nastro con dima: il modello sul banco, le linee di taglio tracciate sopra
+   PICTURE: il viewer 3D con piani di taglio e pezzi esplosi, i profili di sezione come righelli
+   COLOUR and TYPE: nero quasi assoluto, verde fosforo, Courier New
+   LAYOUT: viewer grande a sinistra, pannello comandi a destra; su telefono impilati */
+:root{--bg:#060807;--pn:#0b0f0c;--pn2:#101611;--ln:#1c2a20;--ink:#cfe8d6;--dim:#6f8a76;--ph:#4dff9a;--red:#ff5d5d;--amb:#ffb547;--cy:#5ad1ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Courier New",Courier,monospace;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+h1{margin:0;font-size:20px;letter-spacing:.18em;color:var(--ph)}
+.sub{color:var(--dim);font-size:13px}
+#status{margin-left:auto;color:var(--ph);font-size:13px;max-width:60ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:calc(100vh - 49px)}
+.view{position:relative;border-right:1px solid var(--ln);background:radial-gradient(ellipse at 50% 40%,#0d1a12 0%,#060807 70%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.tb{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.tb2{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--pn2);border:1px solid var(--ln);color:var(--ink);padding:8px 11px;min-height:40px;cursor:pointer;border-radius:3px}
+.btn:hover{border-color:var(--ph)}
+.btn.on{background:#123020;border-color:var(--ph);color:var(--ph)}
+.btn.big{width:100%;min-height:48px;font-weight:700;letter-spacing:.08em;background:#0f2a19;border-color:var(--ph);color:var(--ph)}
+.btn.big.stale{animation:pulse 1.6s infinite}
+@keyframes pulse{50%{background:#1b4a2c}}
+@media (prefers-reduced-motion:reduce){.btn.big.stale{animation:none}}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ph);outline-offset:1px}
+.panel{overflow-y:auto;background:var(--pn)}
+.blk{padding:14px 16px;border-bottom:1px solid var(--ln)}
+.blk h2{margin:0 0 10px;font-size:14px;color:var(--ph);font-weight:700;letter-spacing:.06em}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--dim)}
+input[type=number],select{background:#050705;border:1px solid var(--ln);padding:7px 8px;font-size:16px;min-height:40px;border-radius:3px;width:100%}
+input[type=range]{width:100%;accent-color:var(--ph)}
+.note{color:var(--dim);font-size:13px;margin:6px 0 0}
+.warn{color:var(--amb);font-size:13px;margin:6px 0 0}
+.bad{color:var(--red)}
+.ok{color:var(--ph)}
+.prof{margin:10px 0 4px}
+.prof .hd{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:3px}
+.prof canvas{width:100%;height:68px;display:block;background:#050705;border:1px solid var(--ln);touch-action:none;cursor:ew-resize}
+.prof .pm{display:flex;gap:4px}
+.prof .pm .btn{min-height:30px;padding:2px 10px}
+#sec{width:100%;aspect-ratio:1/1;max-height:360px;display:block;background:#050705;border:1px solid var(--ln);touch-action:none;cursor:crosshair}
+.list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.it{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--ln);background:#070a08;cursor:pointer;font-size:13px}
+.it.sel{border-color:var(--ph)}
+.sw{width:12px;height:12px;border-radius:2px}
+.tag{font-size:12px;padding:1px 6px;border:1px solid currentColor;border-radius:2px;white-space:nowrap}
+.seg{display:flex;border:1px solid var(--ln);border-radius:3px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:#070a08;padding:9px 6px;min-height:40px;cursor:pointer}
+.seg button.on{background:#123020;color:var(--ph)}
+.drop{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,20,12,.85);border:2px dashed var(--ph);color:var(--ph);font-size:18px;pointer-events:none}
+.drop.show{display:flex}
+.hint{position:absolute;right:10px;bottom:74px;color:var(--dim);font-size:12px;text-align:right;pointer-events:none;max-width:46%}
+@media(max-width:900px){.wrap{grid-template-columns:1fr;height:auto}.view{height:58vh;border-right:0;border-bottom:1px solid var(--ln)}.panel{overflow:visible}.hint{display:none}}
+a.back{display:inline-block;margin-left:8px;color:var(--dim);text-decoration:none;border-bottom:1px dotted var(--ln);font-size:12px;letter-spacing:.1em}
+a.back:hover{color:var(--ph)}
+#homeBack{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:20;color:var(--dim);text-decoration:none;font-size:10px;letter-spacing:.14em;opacity:.55}
+#homeBack:hover{opacity:1;color:var(--ph)}
+</style>
+<script src="../assets/studio-gate.js"></script>
+</head>
+<body>
+<header>
+  <h1>INNESTO</h1>
+  <span class="sub">divisione di modelli 3D in pezzi incastrabili · Bambu Lab X2D</span>
+  <a class="back" href="../">← STUDIO</a>
+  <span id="status">pronto</span>
+</header>
+<a id="homeBack" href="../">← STUDIO</a>
+<div class="wrap">
+  <section class="view" id="view">
+    <canvas id="gl"></canvas>
+    <div class="tb">
+      <button class="btn on" id="mOrbit">Ruota vista</button>
+      <button class="btn" id="mProt">Proteggi dettaglio</button>
+      <button class="btn" id="vFit">Inquadra</button>
+      <button class="btn" id="vTop">Alto</button>
+      <button class="btn" id="vFront">Fronte</button>
+      <button class="btn" id="vIso">Iso</button>
+    </div>
+    <div class="hint" id="hint">trascina: ruota · tasto destro / due dita: sposta · rotella / pizzico: zoom</div>
+    <div class="tb2">
+      <label class="f" style="flex:1;min-width:160px">Esploso <input type="range" id="explode" min="0" max="80" value="0"></label>
+      <label class="f" style="flex:1;min-width:160px">Raggio protezione <span id="protRv">8 mm</span><input type="range" id="protR" min="2" max="60" value="8"></label>
+    </div>
+    <div class="drop" id="drop">rilascia il file STL · OBJ · 3MF</div>
+  </section>
+  <aside class="panel">
+    <div class="blk">
+      <h2>MODELLO</h2>
+      <div class="row">
+        <label class="btn" style="display:inline-flex;align-items:center">Carica STL / OBJ / 3MF<input type="file" id="file" accept=".stl,.obj,.3mf" hidden></label>
+        <button class="btn" id="demo">Modello di prova</button>
+      </div>
+      <div id="minfo" class="note"></div>
+      <div class="row"><span class="note" style="margin:0">Orienta (rotazione esatta 90°):</span>
+        <button class="btn" data-rot="0">X</button><button class="btn" data-rot="1">Y</button><button class="btn" data-rot="2">Z</button></div>
+    </div>
+    <div class="blk">
+      <h2>VOLUME DI STAMPA</h2>
+      <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+        <label class="f">X mm<input type="number" id="capX" value="256" step="1"></label>
+        <label class="f">Y mm<input type="number" id="capY" value="256" step="1"></label>
+        <label class="f">Z mm<input type="number" id="capZ" value="260" step="1"></label>
+        <label class="f">Margine<input type="number" id="margin" value="2" step="0.5" min="0"></label>
+      </div>
+      <p class="note">X2D, ugello principale: 256 × 256 × 260 mm. Con stampa a due ugelli il piano utile scende a 235,5 × 256 × 256: aggiorna qui se usi entrambi.</p>
+    </div>
+    <div class="blk">
+      <h2>TAGLI</h2>
+      <div class="row"><button class="btn" id="auto">Tagli automatici</button><button class="btn" id="clear">Azzera</button></div>
+      <p class="note">La curva è il costo di taglio lungo ogni asse: alta dove la sezione attraversa dettagli fitti, sporgenze o parti sottili. Trascina le linee per spostare un taglio, doppio tocco per aggiungere o togliere. Le zone rosse sono dettagli protetti.</p>
+      <div id="profs"></div>
+      <div id="cutwarn" class="warn"></div>
+    </div>
+    <div class="blk">
+      <h2>DETTAGLI PROTETTI</h2>
+      <p class="note" style="margin-top:0">Attiva <b>Proteggi dettaglio</b> e tocca il modello: nessun taglio attraverserà la sfera. Poi premi Tagli automatici.</p>
+      <div class="list" id="protList"></div>
+    </div>
+    <div class="blk">
+      <h2>INCASTRO</h2>
+      <div class="seg" id="method"><button data-m="pioli" class="on">Pioli a rombo</button><button data-m="spine">Spine separate a rombo</button></div>
+      <p class="note" id="methodNote"></p>
+      <div class="grid" style="margin-top:8px">
+        <label class="f">Diagonale lunga mm<input type="number" id="jD1" value="12" step="0.5" min="3"></label>
+        <label class="f">Diagonale corta mm<input type="number" id="jD2" value="7" step="0.5" min="2"></label>
+        <label class="f">Lunghezza piolo mm<input type="number" id="jL" value="8" step="0.5" min="2"></label>
+        <label class="f">Gioco per lato mm<input type="number" id="jclr" value="0.15" step="0.05" min="0"></label>
+        <label class="f">Extra fondo foro mm<input type="number" id="jextra" value="0.5" step="0.1" min="0"></label>
+        <label class="f">Smusso punta mm<input type="number" id="jch" value="0.8" step="0.1" min="0"></label>
+        <label class="f">Parete minima mm<input type="number" id="jwall" value="1.6" step="0.2" min="0.4"></label>
+        <label class="f">Rotazione rombo °<input type="number" id="jrot" value="0" step="15"></label>
+        <label class="f">Pioli per sezione<select id="jcount"><option value="auto">auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option></select></label>
+        <label class="f">Pioli sul pezzo<select id="jside"><option value="1">inferiore (−asse)</option><option value="-1">superiore (+asse)</option></select></label>
+      </div>
+    </div>
+    <div class="blk">
+      <button class="btn big" id="gen">GENERA PEZZI</button>
+      <p class="note" id="genNote">Il modello resta intatto: cambiano solo le facce di taglio, chiuse esattamente sul piano, e gli incastri.</p>
+    </div>
+    <div class="blk">
+      <h2>SEZIONI</h2>
+      <select id="pairSel"></select>
+      <div class="row" style="justify-content:space-between"><span class="note" id="pairInfo" style="margin:0"></span><button class="btn" id="pairAuto">Auto</button></div>
+      <canvas id="sec"></canvas>
+      <p class="note">Verde: zona dove l'incastro sta con la parete minima. Tocca per aggiungere un piolo, tocca un piolo per toglierlo.</p>
+    </div>
+    <div class="blk">
+      <h2>PEZZI</h2>
+      <div class="list" id="pieces"><span class="note">Premi GENERA PEZZI.</span></div>
+      <div class="row" style="margin-top:10px"><button class="btn big" id="dl" disabled>SCARICA ZIP (STL)</button></div>
+      <p class="note" id="dlNote"></p>
+    </div>
+  </aside>
+</div>
+<script>
+'use strict';
+/* INNESTO — core geometrico (nessuna dipendenza) */
+const CORE = (() => {
+const BIG = 67108864; // 2^26
+
+/* ================= earcut (port compatto, senza z-order) ================= */
+function earcut(data, holeIndices) {
+  const hasHoles = holeIndices && holeIndices.length;
+  const outerLen = hasHoles ? holeIndices[0] * 2 : data.length;
+  let outer = linkedList(data, 0, outerLen, true);
+  const tris = [];
+  if (!outer || outer.next === outer.prev) return tris;
+  if (hasHoles) outer = eliminateHoles(data, holeIndices, outer);
+  earcutLinked(outer, tris, 0);
+  return tris;
+}
+function linkedList(data, start, end, clockwise) {
+  let last;
+  if (clockwise === (signedArea(data, start, end) > 0)) {
+    for (let i = start; i < end; i += 2) last = insertNode(i / 2, data[i], data[i + 1], last);
+  } else {
+    for (let i = end - 2; i >= start; i -= 2) last = insertNode(i / 2, data[i], data[i + 1], last);
+  }
+  if (last && equals(last, last.next)) { removeNode(last); last = last.next; }
+  return last;
+}
+function filterPoints(start, end) {
+  if (!start) return start;
+  if (!end) end = start;
+  let p = start, again;
+  do {
+    again = false;
+    if (!p.steiner && (equals(p, p.next) || area(p.prev, p, p.next) === 0)) {
+      removeNode(p); p = end = p.prev;
+      if (p === p.next) break;
+      again = true;
+    } else p = p.next;
+  } while (again || p !== end);
+  return end;
+}
+function earcutLinked(ear, tris, pass) {
+  if (!ear) return;
+  let stop = ear;
+  while (ear.prev !== ear.next) {
+    const prev = ear.prev, next = ear.next;
+    if (isEar(ear)) {
+      tris.push(prev.i, ear.i, next.i);
+      removeNode(ear);
+      ear = next.next; stop = next.next;
+      continue;
+    }
+    ear = next;
+    if (ear === stop) {
+      if (!pass) earcutLinked(filterPoints(ear), tris, 1);
+      else if (pass === 1) { ear = cureLocalIntersections(filterPoints(ear), tris); earcutLinked(ear, tris, 2); }
+      else if (pass === 2) splitEarcut(ear, tris);
+      break;
+    }
+  }
+}
+function isEar(ear) {
+  const a = ear.prev, b = ear, c = ear.next;
+  if (area(a, b, c) >= 0) return false;
+  const ax = a.x, bx = b.x, cx = c.x, ay = a.y, by = b.y, cy = c.y;
+  const x0 = Math.min(ax, bx, cx), y0 = Math.min(ay, by, cy), x1 = Math.max(ax, bx, cx), y1 = Math.max(ay, by, cy);
+  let p = c.next;
+  while (p !== a) {
+    if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 &&
+      !(ax === p.x && ay === p.y) && pointInTriangle(ax, ay, bx, by, cx, cy, p.x, p.y) &&
+      area(p.prev, p, p.next) >= 0) return false;
+    p = p.next;
+  }
+  return true;
+}
+function cureLocalIntersections(start, tris) {
+  let p = start;
+  do {
+    const a = p.prev, b = p.next.next;
+    if (!equals(a, b) && intersects(a, p, p.next, b) && locallyInside(a, b) && locallyInside(b, a)) {
+      tris.push(a.i, p.i, b.i);
+      removeNode(p); removeNode(p.next);
+      p = start = b;
+    }
+    p = p.next;
+  } while (p !== start);
+  return filterPoints(p);
+}
+function splitEarcut(start, tris) {
+  let a = start;
+  do {
+    let b = a.next.next;
+    while (b !== a.prev) {
+      if (a.i !== b.i && isValidDiagonal(a, b)) {
+        let c = splitPolygon(a, b);
+        a = filterPoints(a, a.next); c = filterPoints(c, c.next);
+        earcutLinked(a, tris, 0); earcutLinked(c, tris, 0);
+        return;
+      }
+      b = b.next;
+    }
+    a = a.next;
+  } while (a !== start);
+}
+function eliminateHoles(data, holeIndices, outer) {
+  const q = [];
+  for (let i = 0; i < holeIndices.length; i++) {
+    const s = holeIndices[i] * 2, e = i < holeIndices.length - 1 ? holeIndices[i + 1] * 2 : data.length;
+    const list = linkedList(data, s, e, false);
+    if (!list) continue;
+    if (list === list.next) list.steiner = true;
+    q.push(getLeftmost(list));
+  }
+  q.sort((a, b) => a.x - b.x || a.y - b.y);
+  for (const h of q) outer = eliminateHole(h, outer);
+  return outer;
+}
+function eliminateHole(hole, outer) {
+  const bridge = findHoleBridge(hole, outer);
+  if (!bridge) return outer;
+  const br = splitPolygon(bridge, hole);
+  filterPoints(br, br.next);
+  return filterPoints(bridge, bridge.next);
+}
+function findHoleBridge(hole, outer) {
+  let p = outer; const hx = hole.x, hy = hole.y; let qx = -Infinity, m;
+  do {
+    if (hy <= p.y && hy >= p.next.y && p.next.y !== p.y) {
+      const x = p.x + (hy - p.y) * (p.next.x - p.x) / (p.next.y - p.y);
+      if (x <= hx && x > qx) { qx = x; m = p.x < p.next.x ? p : p.next; if (x === hx) return m; }
+    }
+    p = p.next;
+  } while (p !== outer);
+  if (!m) return null;
+  const stop = m, mx = m.x, my = m.y; let tanMin = Infinity;
+  p = m;
+  do {
+    if (hx >= p.x && p.x >= mx && hx !== p.x &&
+      pointInTriangle(hy < my ? hx : qx, hy, mx, my, hy < my ? qx : hx, hy, p.x, p.y)) {
+      const tan = Math.abs(hy - p.y) / (hx - p.x);
+      if (locallyInside(p, hole) && (tan < tanMin || (tan === tanMin && (p.x > m.x || (p.x === m.x && sectorContainsSector(m, p)))))) { m = p; tanMin = tan; }
+    }
+    p = p.next;
+  } while (p !== stop);
+  return m;
+}
+function sectorContainsSector(m, p) { return area(m.prev, m, p.prev) < 0 && area(p.next, m, m.next) < 0; }
+function getLeftmost(s) { let p = s, l = s; do { if (p.x < l.x || (p.x === l.x && p.y < l.y)) l = p; p = p.next; } while (p !== s); return l; }
+function pointInTriangle(ax, ay, bx, by, cx, cy, px, py) {
+  return (cx - px) * (ay - py) >= (ax - px) * (cy - py) && (ax - px) * (by - py) >= (bx - px) * (ay - py) && (bx - px) * (cy - py) >= (cx - px) * (by - py);
+}
+function isValidDiagonal(a, b) {
+  return a.next.i !== b.i && a.prev.i !== b.i && !intersectsPolygon(a, b) &&
+    (locallyInside(a, b) && locallyInside(b, a) && middleInside(a, b) && (area(a.prev, a, b.prev) || area(a, b.prev, b)) ||
+      equals(a, b) && area(a.prev, a, a.next) > 0 && area(b.prev, b, b.next) > 0);
+}
+function area(p, q, r) { return (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y); }
+function equals(a, b) { return a.x === b.x && a.y === b.y; }
+function intersects(p1, q1, p2, q2) {
+  const o1 = sign(area(p1, q1, p2)), o2 = sign(area(p1, q1, q2)), o3 = sign(area(p2, q2, p1)), o4 = sign(area(p2, q2, q1));
+  if (o1 !== o2 && o3 !== o4) return true;
+  if (o1 === 0 && onSeg(p1, p2, q1)) return true;
+  if (o2 === 0 && onSeg(p1, q2, q1)) return true;
+  if (o3 === 0 && onSeg(p2, p1, q2)) return true;
+  if (o4 === 0 && onSeg(p2, q1, q2)) return true;
+  return false;
+}
+function onSeg(p, q, r) { return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y); }
+function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
+function intersectsPolygon(a, b) {
+  let p = a;
+  do {
+    if (p.i !== a.i && p.next.i !== a.i && p.i !== b.i && p.next.i !== b.i && intersects(p, p.next, a, b)) return true;
+    p = p.next;
+  } while (p !== a);
+  return false;
+}
+function locallyInside(a, b) {
+  return area(a.prev, a, a.next) < 0 ? area(a, b, a.next) >= 0 && area(a, a.prev, b) >= 0 : area(a, b, a.prev) < 0 || area(a, a.next, b) < 0;
+}
+function middleInside(a, b) {
+  let p = a, inside = false; const px = (a.x + b.x) / 2, py = (a.y + b.y) / 2;
+  do {
+    if (((p.y > py) !== (p.next.y > py)) && p.next.y !== p.y && (px < (p.next.x - p.x) * (py - p.y) / (p.next.y - p.y) + p.x)) inside = !inside;
+    p = p.next;
+  } while (p !== a);
+  return inside;
+}
+function splitPolygon(a, b) {
+  const a2 = mk(a.i, a.x, a.y), b2 = mk(b.i, b.x, b.y), an = a.next, bp = b.prev;
+  a.next = b; b.prev = a; a2.next = an; an.prev = a2; b2.next = a2; a2.prev = b2; bp.next = b2; b2.prev = bp;
+  return b2;
+}
+function insertNode(i, x, y, last) {
+  const p = mk(i, x, y);
+  if (!last) { p.prev = p; p.next = p; } else { p.next = last.next; p.prev = last; last.next.prev = p; last.next = p; }
+  return p;
+}
+function removeNode(p) { p.next.prev = p.prev; p.prev.next = p.next; }
+function mk(i, x, y) { return { i, x, y, prev: null, next: null, steiner: false }; }
+function signedArea(d, s, e) { let sum = 0; for (let i = s, j = e - 2; i < e; i += 2) { sum += (d[j] - d[i]) * (d[i + 1] + d[j + 1]); j = i; } return sum; }
+
+/* ================= caricamento ================= */
+function weldSoup(soup) {
+  const n = (soup.length / 9) | 0, map = new Map(), P = [], T = [];
+  const f = new Float32Array(3), u = new Uint32Array(f.buffer), tri = [0, 0, 0];
+  let degen = 0;
+  for (let t = 0; t < n; t++) {
+    for (let k = 0; k < 3; k++) {
+      const o = 9 * t + 3 * k;
+      f[0] = soup[o] + 0; f[1] = soup[o + 1] + 0; f[2] = soup[o + 2] + 0;
+      const key = u[0] + ',' + u[1] + ',' + u[2];
+      let id = map.get(key);
+      if (id === undefined) { id = P.length / 3; P.push(f[0], f[1], f[2]); map.set(key, id); }
+      tri[k] = id;
+    }
+    if (tri[0] === tri[1] || tri[1] === tri[2] || tri[0] === tri[2]) { degen++; continue; }
+    T.push(tri[0], tri[1], tri[2]);
+  }
+  return { P, T, degen };
+}
+function binSTL(dv, n) {
+  const a = new Float32Array(n * 9);
+  for (let i = 0; i < n; i++) { const o = 84 + i * 50 + 12; for (let k = 0; k < 9; k++) a[i * 9 + k] = dv.getFloat32(o + 4 * k, true); }
+  return a;
+}
+function parseSTL(buf) {
+  const len = buf.byteLength, dv = new DataView(buf);
+  if (len >= 84) { const n = dv.getUint32(80, true); if (n > 0 && 84 + n * 50 === len) return binSTL(dv, n); }
+  const head = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(len, 6000)));
+  if (/^\s*solid/i.test(head) && /vertex/i.test(head)) {
+    const txt = new TextDecoder().decode(new Uint8Array(buf));
+    const re = /vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g, a = []; let m;
+    while ((m = re.exec(txt))) a.push(+m[1], +m[2], +m[3]);
+    if (a.length >= 9) return a.slice(0, a.length - a.length % 9);
+  }
+  if (len >= 134) return binSTL(dv, Math.floor((len - 84) / 50));
+  throw new Error('STL non valido');
+}
+function parseOBJ(txt) {
+  const V = [], soup = [];
+  for (const line of txt.split(/\r?\n/)) {
+    if (line.startsWith('v ')) { const s = line.trim().split(/\s+/); V.push(+s[1], +s[2], +s[3]); }
+    else if (line.startsWith('f ')) {
+      const s = line.trim().split(/\s+/).slice(1).map(t => { const i = parseInt(t.split('/')[0], 10); return i < 0 ? V.length / 3 + i : i - 1; });
+      for (let k = 1; k + 1 < s.length; k++) for (const i of [s[0], s[k], s[k + 1]]) soup.push(V[3 * i], V[3 * i + 1], V[3 * i + 2]);
+    }
+  }
+  return soup;
+}
+async function unzip(buf) {
+  const dv = new DataView(buf), L = buf.byteLength; let e = -1;
+  for (let i = L - 22; i >= Math.max(0, L - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('ZIP/3MF non valido');
+  const cnt = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+  for (let i = 0; i < cnt; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nl));
+    files[name] = { method, csize, lho }; p += 46 + nl + xl + cl;
+  }
+  return {
+    names: Object.keys(files),
+    async read(name) {
+      const f = files[name], ln = dv.getUint16(f.lho + 26, true), lx = dv.getUint16(f.lho + 28, true);
+      const data = new Uint8Array(buf, f.lho + 30 + ln + lx, f.csize);
+      if (f.method === 0) return data;
+      const ds = new DecompressionStream('deflate-raw');
+      return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer());
+    }
+  };
+}
+const RX = { x: /\bx="([^"]+)"/, y: /\by="([^"]+)"/, z: /\bz="([^"]+)"/, v1: /\bv1="(\d+)"/, v2: /\bv2="(\d+)"/, v3: /\bv3="(\d+)"/ };
+function parseTf(s) { if (!s) return [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; const a = s.trim().split(/\s+/).map(Number); return a.length === 12 ? a : [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; }
+function composeTf(C, M) { // R(p)=M(C(p)), vettori riga
+  const R = new Array(12);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R[3 * i + j] = C[3 * i] * M[j] + C[3 * i + 1] * M[3 + j] + C[3 * i + 2] * M[6 + j];
+  for (let j = 0; j < 3; j++) R[9 + j] = C[9] * M[j] + C[10] * M[3 + j] + C[11] * M[6 + j] + M[9 + j];
+  return R;
+}
+function parseModelXML(txt) {
+  const objects = {}, items = [];
+  const ore = /<object\b([^>]*)>([\s\S]*?)<\/object>/g; let m;
+  while ((m = ore.exec(txt))) {
+    const id = (m[1].match(/\bid="([^"]+)"/) || [])[1]; const body = m[2];
+    const o = { V: null, F: null, comps: [] };
+    if (/<mesh/.test(body)) {
+      const V = [], F = []; let r; const vre = /<vertex\b([^>]*)>/g, tre = /<triangle\b([^>]*)>/g;
+      while ((r = vre.exec(body))) { const s = r[1]; V.push(+s.match(RX.x)[1], +s.match(RX.y)[1], +s.match(RX.z)[1]); }
+      while ((r = tre.exec(body))) { const s = r[1]; F.push(+s.match(RX.v1)[1], +s.match(RX.v2)[1], +s.match(RX.v3)[1]); }
+      o.V = V; o.F = F;
+    }
+    const cre = /<component\b([^>]*)>/g; let c;
+    while ((c = cre.exec(body))) { const s = c[1]; o.comps.push({ id: (s.match(/objectid="([^"]+)"/) || [])[1], path: (s.match(/path="([^"]+)"/) || [])[1], T: parseTf((s.match(/transform="([^"]+)"/) || [])[1]) }); }
+    objects[id] = o;
+  }
+  const b = txt.match(/<build\b[^>]*>([\s\S]*?)<\/build>/);
+  if (b) { const ire = /<item\b([^>]*)>/g; let it; while ((it = ire.exec(b[1]))) { const s = it[1]; items.push({ id: (s.match(/objectid="([^"]+)"/) || [])[1], T: parseTf((s.match(/transform="([^"]+)"/) || [])[1]) }); } }
+  return { objects, items };
+}
+async function parse3MF(buf) {
+  const z = await unzip(buf), models = {}, norm = s => '/' + s.replace(/^\//, '');
+  for (const n of z.names) if (/\.model$/i.test(n)) models[norm(n)] = parseModelXML(new TextDecoder().decode(await z.read(n)));
+  let main = '/3D/3dmodel.model';
+  if (z.names.includes('_rels/.rels')) { const r = new TextDecoder().decode(await z.read('_rels/.rels')); const mm = r.match(/Target="([^"]+\.model)"/i); if (mm) main = norm(mm[1]); }
+  if (!models[main]) main = Object.keys(models)[0];
+  if (!main) throw new Error('3MF senza modelli');
+  const soup = [];
+  function emit(path, id, M, d) {
+    const md = models[path]; if (!md || d > 10) return; const o = md.objects[id]; if (!o) return;
+    if (o.V) for (let t = 0; t < o.F.length; t++) {
+      const i = o.F[t], x = o.V[3 * i], y = o.V[3 * i + 1], zz = o.V[3 * i + 2];
+      soup.push(x * M[0] + y * M[3] + zz * M[6] + M[9], x * M[1] + y * M[4] + zz * M[7] + M[10], x * M[2] + y * M[5] + zz * M[8] + M[11]);
+    }
+    for (const c of o.comps) emit(c.path ? norm(c.path) : path, c.id, composeTf(c.T, M), d + 1);
+  }
+  const mm = models[main];
+  if (mm.items.length) for (const it of mm.items) emit(main, it.id, it.T, 0);
+  else for (const id in mm.objects) emit(main, id, parseTf(), 0);
+  return soup;
+}
+async function loadBuffer(name, buf) {
+  const ext = name.toLowerCase().split('.').pop();
+  let soup;
+  if (ext === 'stl') soup = parseSTL(buf);
+  else if (ext === 'obj') soup = parseOBJ(new TextDecoder().decode(new Uint8Array(buf)));
+  else if (ext === '3mf') soup = await parse3MF(buf);
+  else throw new Error('Formato non supportato (STL, OBJ, 3MF)');
+  if (soup.length < 9) throw new Error('Nessun triangolo trovato');
+  const m = weldSoup(soup);
+  const vol = volumeOf(m.P, m.T);
+  if (vol < 0) { for (let i = 0; i < m.T.length; i += 3) { const t = m.T[i + 1]; m.T[i + 1] = m.T[i + 2]; m.T[i + 2] = t; } m.flipped = true; }
+  m.open = openEdges(m.T);
+  return m;
+}
+
+/* ================= utilità geometriche ================= */
+function volumeOf(P, T) {
+  let v = 0;
+  for (let i = 0; i < T.length; i += 3) {
+    const a = 3 * T[i], b = 3 * T[i + 1], c = 3 * T[i + 2];
+    v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+  }
+  return v / 6;
+}
+function openEdges(T) {
+  const s = new Map();
+  for (let i = 0; i < T.length; i += 3) for (let k = 0; k < 3; k++) { const a = T[i + k], b = T[i + (k + 1) % 3], key = a * BIG + b; s.set(key, (s.get(key) || 0) + 1); }
+  let bad = 0;
+  for (const [key, c] of s) { const a = Math.floor(key / BIG), b = key - a * BIG; if (c !== 1 || s.get(b * BIG + a) !== 1) bad++; }
+  return bad;
+}
+function bboxOf(P, T) {
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < T.length; i++) { const o = 3 * T[i]; for (let k = 0; k < 3; k++) { const v = P[o + k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; } }
+  return { mn, mx, sz: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]] };
+}
+function rotate90(m, axis) { // rotazione esatta di 90° (permutazione con segno)
+  const P = m.P;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], y = P[i + 1], z = P[i + 2];
+    if (axis === 0) { P[i + 1] = -z; P[i + 2] = y; }
+    else if (axis === 1) { P[i] = z; P[i + 2] = -x; }
+    else { P[i] = -y; P[i + 1] = x; }
+    for (let k = 0; k < 3; k++) P[i + k] += 0;
+  }
+}
+function frame(axis, sgn) { const f = [[1, 2], [2, 0], [0, 1]][axis]; return sgn > 0 ? f : [f[1], f[0]]; }
+function loopArea(P, L, iu, iv) {
+  let s = 0;
+  for (let i = 0, n = L.length; i < n; i++) { const a = 3 * L[i], b = 3 * L[(i + 1) % n]; s += P[a + iu] * P[b + iv] - P[b + iu] * P[a + iv]; }
+  return s / 2;
+}
+function pip(P, L, iu, iv, x, y) {
+  let ins = false;
+  for (let i = 0, n = L.length, j = n - 1; i < n; j = i++) {
+    const a = 3 * L[i], b = 3 * L[j], yi = P[a + iv], yj = P[b + iv];
+    if ((yi > y) !== (yj > y)) { const xi = P[a + iu], xj = P[b + iu]; if (x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; }
+  }
+  return ins;
+}
+
+/* ================= anelli e triangolazione dei tappi ================= */
+function buildLoops(P, E) {
+  const m = E.length / 2, out = new Map();
+  for (let e = 0; e < m; e++) { const u = E[2 * e], l = out.get(u); if (l) l.push(e); else out.set(u, [e]); }
+  const used = new Uint8Array(m), loops = [], open = [];
+  for (let e0 = 0; e0 < m; e0++) {
+    if (used[e0]) continue;
+    const ch = [E[2 * e0]]; let e = e0, closed = false;
+    for (;;) {
+      used[e] = 1; const v = E[2 * e + 1];
+      if (v === ch[0]) { closed = true; break; }
+      ch.push(v);
+      const l = out.get(v); let nx = -1;
+      if (l) for (const f of l) if (!used[f]) { nx = f; break; }
+      if (nx < 0) break; e = nx;
+    }
+    (closed ? loops : open).push(ch);
+  }
+  const nOpen = open.length;
+  // cuci catene aperte (mesh non chiuse): estremo più vicino
+  while (open.length) {
+    let A = open.pop();
+    for (;;) {
+      const end = 3 * A[A.length - 1]; let best = -1, bd = Infinity;
+      for (let j = 0; j < open.length; j++) { const s = 3 * open[j][0]; const d = (P[s] - P[end]) ** 2 + (P[s + 1] - P[end + 1]) ** 2 + (P[s + 2] - P[end + 2]) ** 2; if (d < bd) { bd = d; best = j; } }
+      const s0 = 3 * A[0]; const dself = (P[s0] - P[end]) ** 2 + (P[s0 + 1] - P[end + 1]) ** 2 + (P[s0 + 2] - P[end + 2]) ** 2;
+      if (best < 0 || dself <= bd) { if (A.length >= 3) loops.push(A); break; }
+      const B = open.splice(best, 1)[0];
+      A = A.concat(B[0] === A[A.length - 1] ? B.slice(1) : B);
+    }
+  }
+  return { loops, nOpen };
+}
+function fixTJ(tris, n, ranges) {
+  // reinserisce i vertici di bordo scartati da earcut (collineari o coincidenti) spezzando il lato A→B
+  const used = new Uint8Array(n); for (const i of tris) used[i] = 1;
+  const em = new Map(), K = (a, b) => a * n + b;
+  for (let t = 0; t < tris.length; t += 3) for (let e = 0; e < 3; e++) em.set(K(tris[t + e], tris[t + (e + 1) % 3]), t);
+  for (const [s, e] of ranges) {
+    const len = e - s; let any = false;
+    for (let k = s; k < e; k++) if (used[k]) { any = true; break; }
+    if (!any) continue;
+    for (let k = 0; k < len; k++) {
+      const m = s + k; if (used[m]) continue;
+      let pa = k; do pa = (pa - 1 + len) % len; while (!used[s + pa]);
+      let pb = k; do pb = (pb + 1) % len; while (!used[s + pb]);
+      const A = s + pa, B = s + pb; let x, y, t = em.get(K(A, B));
+      if (t !== undefined) { x = A; y = B; } else { t = em.get(K(B, A)); if (t === undefined) continue; x = B; y = A; }
+      let c; for (let q = 0; q < 3; q++) if (tris[t + q] !== x && tris[t + q] !== y) c = tris[t + q];
+      const u = tris.length;
+      tris[t] = x; tris[t + 1] = m; tris[t + 2] = c; tris.push(m, y, c);
+      em.delete(K(x, y)); em.set(K(x, m), t); em.set(K(m, c), t); em.set(K(c, x), t);
+      em.set(K(m, y), u); em.set(K(y, c), u); em.set(K(c, m), u);
+      used[m] = 1;
+    }
+  }
+  return tris;
+}
+function triangulateLoops(P, loops, axis, sgn) {
+  const [iu, iv] = frame(axis, sgn);
+  const items = loops.filter(L => L.length >= 3).map(L => ({ L, a: loopArea(P, L, iu, iv), holes: [] }));
+  let tot = 0; for (const it of items) tot += it.a;
+  const fl = tot < 0 ? -1 : 1;
+  const outers = items.filter(it => it.a * fl > 0), holes = items.filter(it => it.a * fl <= 0);
+  for (const h of holes) {
+    const p = 3 * h.L[0], x = P[p + iu], y = P[p + iv]; let best = null;
+    for (const o of outers) if (Math.abs(o.a) > Math.abs(h.a) && pip(P, o.L, iu, iv, x, y) && (!best || Math.abs(o.a) < Math.abs(best.a))) best = o;
+    if (best) best.holes.push(h);
+  }
+  const out = [];
+  for (const o of outers) {
+    const data = [], idx = [], hi = [];
+    const add = L => { for (const v of L) { idx.push(v); data.push(P[3 * v + iu], P[3 * v + iv]); } };
+    add(o.L); for (const h of o.holes) { hi.push(idx.length); add(h.L); }
+    const tr = earcut(data, hi);
+    for (let i = 0; i < tr.length; i += 3) {
+      const a = tr[i], b = tr[i + 1], c = tr[i + 2];
+      const ar = (data[2 * b] - data[2 * a]) * (data[2 * c + 1] - data[2 * a + 1]) - (data[2 * c] - data[2 * a]) * (data[2 * b + 1] - data[2 * a + 1]);
+      if (ar < 0) { tr[i + 1] = c; tr[i + 2] = b; }
+    }
+    const ranges = []; const st = [0].concat(hi), en = hi.concat([idx.length]);
+    for (let r = 0; r < st.length; r++) ranges.push([st[r], en[r]]);
+    fixTJ(tr, idx.length, ranges);
+    for (let i = 0; i < tr.length; i++) out.push(idx[tr[i]]);
+  }
+  return out;
+}
+
+/* ================= taglio planare ================= */
+function cutPiece(P, piece, axis, value, cid) {
+  const T = piece.T, G = piece.tag, n = T.length / 3;
+  const neg = { T: [], tag: [], cell: piece.cell.slice() }, pos = { T: [], tag: [], cell: piece.cell.slice() };
+  const em = new Map(), cap = [];
+  const ip = (a, b) => {
+    const lo = a < b ? a : b, hi = a < b ? b : a, key = lo * BIG + hi;
+    let r = em.get(key); if (r !== undefined) return r;
+    const da = P[3 * lo + axis] - value, db = P[3 * hi + axis] - value, t = da / (da - db);
+    r = P.length / 3;
+    P.push(P[3 * lo] + t * (P[3 * hi] - P[3 * lo]), P[3 * lo + 1] + t * (P[3 * hi + 1] - P[3 * lo + 1]), P[3 * lo + 2] + t * (P[3 * hi + 2] - P[3 * lo + 2]));
+    P[3 * r + axis] = value;
+    em.set(key, r); return r;
+  };
+  const v = [0, 0, 0], s = [false, false, false];
+  for (let t = 0; t < n; t++) {
+    v[0] = T[3 * t]; v[1] = T[3 * t + 1]; v[2] = T[3 * t + 2]; const g = G[t];
+    s[0] = P[3 * v[0] + axis] > value; s[1] = P[3 * v[1] + axis] > value; s[2] = P[3 * v[2] + axis] > value;
+    const c = s[0] + s[1] + s[2];
+    if (c === 0) { neg.T.push(v[0], v[1], v[2]); neg.tag.push(g); continue; }
+    if (c === 3) { pos.T.push(v[0], v[1], v[2]); pos.tag.push(g); continue; }
+    const k = c === 1 ? (s[0] ? 0 : s[1] ? 1 : 2) : (!s[0] ? 0 : !s[1] ? 1 : 2);
+    const a = v[k], b = v[(k + 1) % 3], cc = v[(k + 2) % 3];
+    const pab = ip(a, b), pac = ip(a, cc);
+    const L = s[k] ? pos : neg, O = s[k] ? neg : pos;
+    L.T.push(a, pab, pac); L.tag.push(g);
+    O.T.push(pab, b, cc, pab, cc, pac); O.tag.push(g, g);
+    if (s[k]) cap.push(pab, pac); else cap.push(pac, pab);
+  }
+  const { loops, nOpen } = buildLoops(P, cap);
+  const tri = triangulateLoops(P, loops, axis, 1);
+  for (let i = 0; i < tri.length; i += 3) {
+    neg.T.push(tri[i], tri[i + 1], tri[i + 2]); neg.tag.push(2 * cid);
+    pos.T.push(tri[i], tri[i + 2], tri[i + 1]); pos.tag.push(2 * cid + 1);
+  }
+  return { neg, pos, open: nOpen };
+}
+function hasNear(P, a, v, eps) { for (let i = a; i < P.length; i += 3) if (Math.abs(P[i] - v) < eps) return true; return false; }
+function runCuts(mesh, cuts, eps = 1e-4) {
+  const P = mesh.P.slice();
+  let pieces = [{ T: mesh.T.slice(), tag: new Array(mesh.T.length / 3).fill(-1), cell: [0, 0, 0] }];
+  const cutList = []; let open = 0;
+  for (let a = 0; a < 3; a++) {
+    const vals = cuts[a].slice().sort((x, y) => x - y);
+    vals.forEach((v0, k) => {
+      let v = v0, tries = 0;
+      while (tries < 60 && hasNear(P, a, v, eps)) { v += eps * 2.71; tries++; }
+      const id = cutList.length; cutList.push({ id, axis: a, k, value: v });
+      const next = [];
+      for (const p of pieces) {
+        if (p.cell[a] !== k) { next.push(p); continue; }
+        const r = cutPiece(P, p, a, v, id); open += r.open;
+        if (r.neg.T.length) { r.neg.cell[a] = k; next.push(r.neg); }
+        if (r.pos.T.length) { r.pos.cell[a] = k + 1; next.push(r.pos); }
+      }
+      pieces = next;
+    });
+  }
+  return { P, pieces, cutList, baseLen: P.length, open };
+}
+
+/* ================= profilo di sezione e tagli automatici ================= */
+function profile(P, T, axis, N = 260) {
+  const bb = bboxOf(P, T), mn = bb.mn[axis], mx = bb.mx[axis], step = (mx - mn) / N;
+  const perim = new Float64Array(N + 1), ar = new Float64Array(N + 1), nseg = new Float64Array(N + 1);
+  const [iu, iv] = frame(axis, 1);
+  for (let t = 0; t < T.length; t += 3) {
+    const i0 = 3 * T[t], i1 = 3 * T[t + 1], i2 = 3 * T[t + 2];
+    const w0 = P[i0 + axis], w1 = P[i1 + axis], w2 = P[i2 + axis];
+    const lo = Math.min(w0, w1, w2), hi = Math.max(w0, w1, w2);
+    let j0 = Math.ceil((lo - mn) / step), j1 = Math.floor((hi - mn) / step);
+    if (j0 < 0) j0 = 0; if (j1 > N) j1 = N;
+    const ids = [i0, i1, i2], ws = [w0, w1, w2];
+    for (let j = j0; j <= j1; j++) {
+      const val = mn + j * step;
+      const s0 = w0 > val, s1 = w1 > val, s2 = w2 > val, c = s0 + s1 + s2;
+      if (c === 0 || c === 3) continue;
+      const k = c === 1 ? (s0 ? 0 : s1 ? 1 : 2) : (!s0 ? 0 : !s1 ? 1 : 2);
+      const a = ids[k], b = ids[(k + 1) % 3], cc = ids[(k + 2) % 3], wa = ws[k], wb = ws[(k + 1) % 3], wc = ws[(k + 2) % 3];
+      const tb = (wa - val) / (wa - wb), tc = (wa - val) / (wa - wc);
+      const bx = P[a + iu] + tb * (P[b + iu] - P[a + iu]), by = P[a + iv] + tb * (P[b + iv] - P[a + iv]);
+      const cx = P[a + iu] + tc * (P[cc + iu] - P[a + iu]), cy = P[a + iv] + tc * (P[cc + iv] - P[a + iv]);
+      perim[j] += Math.hypot(cx - bx, cy - by); nseg[j]++;
+      // bordo del tappo inferiore: pac->pab se lone negativo, altrimenti pab->pac
+      ar[j] += (c === 1 ? (bx * cy - cx * by) : (cx * by - bx * cy)) / 2;
+    }
+  }
+  const dens = []; for (let j = 0; j <= N; j++) if (perim[j] > 0) dens.push(nseg[j] / perim[j]);
+  dens.sort((a, b) => a - b); const md = dens.length ? dens[dens.length >> 1] : 1;
+  const cost = new Float64Array(N + 1);
+  for (let j = 0; j <= N; j++) {
+    const A = Math.abs(ar[j]), Pm = perim[j];
+    if (Pm <= 0) { cost[j] = 0; continue; }
+    if (A < 1e-6) { cost[j] = 2; continue; }
+    const c1 = Math.log(Math.max(1, Pm / (2 * Math.sqrt(Math.PI * A))));
+    const jm = Math.max(0, j - 1), jp = Math.min(N, j + 1);
+    const dA = Math.abs(Math.abs(ar[jp]) - Math.abs(ar[jm])) / ((jp - jm) * step || 1);
+    const c2 = Math.min(4, dA / Pm);
+    const c3 = Math.min(2, Math.max(0, Math.log((nseg[j] / Pm) / md)));
+    cost[j] = c1 + 0.5 * c2 + 0.6 * c3 + (A < 40 ? 1.5 : 0);
+  }
+  return { axis, mn, mx, step, N, perim, area: ar, cost };
+}
+function protPenalty(prot, axis, x) { let p = 0; for (const s of prot) if (Math.abs(x - s.c[axis]) < s.r) p += 1000; return p; }
+function axisCuts(pr, Lmax, prot, minSeg) {
+  const { mn, mx, step, N, cost } = pr, E = mx - mn;
+  if (E <= Lmax) return { cuts: [], cost: 0, ok: true };
+  const xs = j => mn + j * step;
+  const c = j => cost[j] + protPenalty(prot, pr.axis, xs(j));
+  for (let n = Math.ceil(E / Lmax) - 1; n <= Math.ceil(E / Lmax) + 3; n++) {
+    if (n < 1) continue;
+    let f = new Float64Array(N + 1).fill(Infinity); const back = [];
+    for (let j = 0; j <= N; j++) { const d = xs(j) - mn; if (d <= Lmax && d >= minSeg) f[j] = c(j); }
+    back.push(null);
+    for (let i = 2; i <= n; i++) {
+      const g = new Float64Array(N + 1).fill(Infinity), bk = new Int32Array(N + 1).fill(-1);
+      for (let j = 0; j <= N; j++) {
+        let best = Infinity, bj = -1;
+        for (let q = 0; q < j; q++) { const d = xs(j) - xs(q); if (d > Lmax || d < minSeg) continue; if (f[q] < best) { best = f[q]; bj = q; } }
+        if (bj >= 0) { g[j] = best + c(j); bk[j] = bj; }
+      }
+      back.push(bk); f = g;
+    }
+    let best = Infinity, bj = -1;
+    for (let j = 0; j <= N; j++) { const d = mx - xs(j); if (d <= Lmax && d >= minSeg && f[j] < best) { best = f[j]; bj = j; } }
+    if (bj < 0) continue;
+    const cuts = [bj]; for (let i = n - 1; i >= 1; i--) { bj = back[i][bj]; cuts.unshift(bj); }
+    return { cuts: cuts.map(xs), cost: best, ok: true };
+  }
+  return { cuts: [], cost: Infinity, ok: false };
+}
+function capsAssignments(caps) {
+  const out = [], seen = new Set();
+  for (const p of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) { const a = p.map(i => caps[i]); const k = a.join(); if (!seen.has(k)) { seen.add(k); out.push(a); } }
+  return out;
+}
+function autoCuts(profiles, caps, margin, pegAllow, prot, minSeg = 15) {
+  let best = null;
+  for (const asg of capsAssignments(caps)) {
+    const res = [0, 1, 2].map(a => axisCuts(profiles[a], asg[a] - margin - pegAllow, prot, minSeg));
+    if (res.some(r => !r.ok)) continue;
+    const count = res.reduce((m, r) => m * (r.cuts.length + 1), 1), cost = res.reduce((s, r) => s + r.cost, 0);
+    if (!best || count < best.count || (count === best.count && cost < best.cost)) best = { count, cost, cuts: res.map(r => r.cuts), asg };
+  }
+  return best;
+}
+
+/* ================= analisi delle sezioni per gli incastri ================= */
+function capLoopsOf(P, piece, tagVal) {
+  const E = [], set = new Set(), T = piece.T, G = piece.tag;
+  for (let t = 0; t < G.length; t++) if (G[t] === tagVal) { const a = T[3 * t], b = T[3 * t + 1], c = T[3 * t + 2]; E.push(a, b, b, c, c, a); }
+  for (let i = 0; i < E.length; i += 2) set.add(E[i] * BIG + E[i + 1]);
+  const B = [];
+  for (let i = 0; i < E.length; i += 2) if (!set.has(E[i + 1] * BIG + E[i])) B.push(E[i], E[i + 1]);
+  return buildLoops(P, B).loops;
+}
+function depthGrid(P, piece, excl, a, w0, sgn, G) {
+  const { nx, ny, ox, oy, h, iu, iv } = G, D = new Float32Array(nx * ny).fill(Infinity), T = piece.T, tg = piece.tag;
+  for (let t = 0; t < tg.length; t++) {
+    if (tg[t] === excl) continue;
+    const A = 3 * T[3 * t], B = 3 * T[3 * t + 1], C = 3 * T[3 * t + 2];
+    const ua = P[A + iu], va = P[A + iv], ub = P[B + iu], vb = P[B + iv], uc = P[C + iu], vc = P[C + iv];
+    const ar = (ub - ua) * (vc - va) - (uc - ua) * (vb - va);
+    if (Math.abs(ar) < 1e-12) continue;
+    let i0 = Math.ceil((Math.min(ua, ub, uc) - ox) / h - 0.5), i1 = Math.floor((Math.max(ua, ub, uc) - ox) / h - 0.5);
+    let j0 = Math.ceil((Math.min(va, vb, vc) - oy) / h - 0.5), j1 = Math.floor((Math.max(va, vb, vc) - oy) / h - 0.5);
+    if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 >= nx) i1 = nx - 1; if (j1 >= ny) j1 = ny - 1;
+    if (i0 > i1 || j0 > j1) continue;
+    const wa = P[A + a], wb = P[B + a], wc = P[C + a];
+    for (let j = j0; j <= j1; j++) {
+      const y = oy + (j + 0.5) * h;
+      for (let i = i0; i <= i1; i++) {
+        const x = ox + (i + 0.5) * h;
+        const la = ((ub - x) * (vc - y) - (uc - x) * (vb - y)) / ar, lb = ((uc - x) * (va - y) - (ua - x) * (vc - y)) / ar, lc = 1 - la - lb;
+        if (la < -1e-9 || lb < -1e-9 || lc < -1e-9) continue;
+        const d = sgn * (la * wa + lb * wb + lc * wc - w0);
+        const k = j * nx + i;
+        if (d > 1e-4 && d < D[k]) D[k] = d;
+      }
+    }
+  }
+  return D;
+}
+function analyzePair(P, cut, N, Q) {
+  const a = cut.axis, w0 = cut.value;
+  const loopsN = capLoopsOf(P, N, 2 * cut.id), loopsQ = capLoopsOf(P, Q, 2 * cut.id + 1);
+  if (!loopsN.length || !loopsQ.length) return null;
+  const [iu, iv] = frame(a, 1);
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+  const segs = [];
+  for (const L of loopsN) for (let i = 0; i < L.length; i++) {
+    const p = 3 * L[i], q = 3 * L[(i + 1) % L.length];
+    const x1 = P[p + iu], y1 = P[p + iv], x2 = P[q + iu], y2 = P[q + iv];
+    segs.push(x1, y1, x2, y2);
+    if (x1 < u0) u0 = x1; if (x1 > u1) u1 = x1; if (y1 < v0) v0 = y1; if (y1 > v1) v1 = y1;
+  }
+  const ext = Math.max(u1 - u0, v1 - v0), h = Math.min(3, Math.max(0.35, ext / 180));
+  const nx = Math.ceil((u1 - u0) / h) + 2, ny = Math.ceil((v1 - v0) / h) + 2, ox = u0 - h, oy = v0 - h;
+  const G = { axis: a, w0, cutId: cut.id, iu, iv, h, nx, ny, ox, oy, segs, loopsN, loopsQ };
+  const inside = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++) {
+    const y = oy + (j + 0.5) * h, xs = [];
+    for (let s = 0; s < segs.length; s += 4) { const y1 = segs[s + 1], y2 = segs[s + 3]; if ((y1 > y) !== (y2 > y)) xs.push(segs[s] + (y - y1) * (segs[s + 2] - segs[s]) / (y2 - y1)); }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      let i0 = Math.ceil((xs[k] - ox) / h - 0.5), i1 = Math.floor((xs[k + 1] - ox) / h - 0.5);
+      for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i1); i++) inside[j * nx + i] = 1;
+    }
+  }
+  // distanza dal bordo (chamfer)
+  const d = new Float32Array(nx * ny); const R2 = Math.SQRT2;
+  for (let k = 0; k < d.length; k++) d[k] = inside[k] ? 1e9 : 0;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i; if (!d[k]) continue; let m = d[k];
+    if (i > 0) m = Math.min(m, d[k - 1] + 1); else m = Math.min(m, 1);
+    if (j > 0) { m = Math.min(m, d[k - nx] + 1); if (i > 0) m = Math.min(m, d[k - nx - 1] + R2); if (i < nx - 1) m = Math.min(m, d[k - nx + 1] + R2); } else m = Math.min(m, 1);
+    d[k] = m;
+  }
+  for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
+    const k = j * nx + i; if (!d[k]) continue; let m = d[k];
+    if (i < nx - 1) m = Math.min(m, d[k + 1] + 1); else m = Math.min(m, 1);
+    if (j < ny - 1) { m = Math.min(m, d[k + nx] + 1); if (i < nx - 1) m = Math.min(m, d[k + nx + 1] + R2); if (i > 0) m = Math.min(m, d[k + nx - 1] + R2); } else m = Math.min(m, 1);
+    d[k] = m;
+  }
+  for (let k = 0; k < d.length; k++) d[k] = d[k] ? (d[k] - 0.5) * h : 0;
+  G.inside = inside; G.dist = d;
+  G.dQ = depthGrid(P, Q, 2 * cut.id + 1, a, w0, 1, G);   // profondità nel pezzo superiore (+asse)
+  G.dN = depthGrid(P, N, 2 * cut.id, a, w0, -1, G);      // profondità nel pezzo inferiore (−asse)
+  // isole
+  const lab = new Int32Array(nx * ny).fill(-1), labArea = [], stack = [];
+  for (let k = 0; k < lab.length; k++) {
+    if (!inside[k] || lab[k] >= 0) continue;
+    const L = labArea.length; let cnt = 0; lab[k] = L; stack.push(k);
+    while (stack.length) {
+      const c = stack.pop(); cnt++; const i = c % nx, j = (c / nx) | 0;
+      const nb = [i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, j > 0 ? c - nx : -1, j < ny - 1 ? c + nx : -1];
+      for (const q of nb) if (q >= 0 && inside[q] && lab[q] < 0) { lab[q] = L; stack.push(q); }
+    }
+    labArea.push(cnt * h * h);
+  }
+  G.lab = lab; G.labArea = labArea;
+  return G;
+}
+function jointDims(J) {
+  const A = J.D1 / 2, B = J.D2 / 2, hR = A * B / Math.hypot(A, B), k = (hR + J.clr) / hR;
+  const depthQ = J.method === 'spine' ? J.L / 2 + J.extra : J.L + J.extra;
+  return { A, B, hR, k, rOut: Math.max(A, B) * k, depth: depthQ };
+}
+function minFilter(src, nx, ny, r) {
+  const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let m = Infinity; for (let q = Math.max(0, i - r); q <= Math.min(nx - 1, i + r); q++) { const v = src[j * nx + q]; if (v < m) m = v; } tmp[j * nx + i] = m; }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let m = Infinity; for (let q = Math.max(0, j - r); q <= Math.min(ny - 1, j + r); q++) { const v = tmp[q * nx + i]; if (v < m) m = v; } out[j * nx + i] = m; }
+  return out;
+}
+// side: +1 = pioli sul pezzo inferiore (verso +asse); −1 = pioli sul superiore
+function validMask(G, J, side) {
+  const D = jointDims(J), { nx, ny, h } = G, r = Math.ceil(D.rOut / h);
+  const need = D.depth + J.wall, rad = D.rOut + J.wall;
+  const recv = J.method === 'spine' ? null : (side > 0 ? G.dQ : G.dN);
+  const mQ = J.method === 'spine' ? minFilter(G.dQ, nx, ny, r) : null, mN = J.method === 'spine' ? minFilter(G.dN, nx, ny, r) : null;
+  const mR = recv ? minFilter(recv, nx, ny, r) : null;
+  const v = new Uint8Array(nx * ny);
+  for (let k = 0; k < v.length; k++) {
+    if (!G.inside[k] || G.dist[k] < rad) continue;
+    if (mR && mR[k] < need) continue;
+    if (mQ && (mQ[k] < need || mN[k] < need)) continue;
+    v[k] = 1;
+  }
+  return v;
+}
+function autoPegs(G, J, valid) {
+  const D = jointDims(J), { nx, h } = G, minSep = 2 * D.rOut + J.wall, pegs = [];
+  for (let L = 0; L < G.labArea.length; L++) {
+    const A = G.labArea[L];
+    let n = J.count === 'auto' ? (A < 300 ? 1 : A < 3000 ? 2 : A < 15000 ? 3 : 4) : +J.count;
+    const cells = []; let cx = 0, cy = 0, cn = 0;
+    for (let k = 0; k < G.lab.length; k++) if (G.lab[k] === L) { const i = k % nx, j = (k / nx) | 0; cx += i; cy += j; cn++; if (valid[k]) cells.push(k); }
+    if (!cells.length) continue;
+    cx /= cn; cy /= cn;
+    const pt = k => [G.ox + (k % nx + 0.5) * h, G.oy + (((k / nx) | 0) + 0.5) * h];
+    const chosen = [];
+    if (n === 1) { let b = cells[0]; for (const k of cells) if (G.dist[k] > G.dist[b]) b = k; chosen.push(pt(b)); }
+    else {
+      const ds = cells.map(k => G.dist[k]).sort((p, q) => p - q), dmed = ds[ds.length >> 1];
+      const inner = cells.filter(k => G.dist[k] >= dmed);
+      let b = inner[0], bd = -1;
+      for (const k of inner) { const dd = (k % nx - cx) ** 2 + (((k / nx) | 0) - cy) ** 2 - G.dist[k] * 0.01; if (dd > bd) { bd = dd; b = k; } }
+      chosen.push(pt(b));
+      while (chosen.length < n) {
+        let bk = -1, bm = -1;
+        for (const k of inner) { const p = pt(k); let m = Infinity; for (const c of chosen) m = Math.min(m, Math.hypot(p[0] - c[0], p[1] - c[1])); if (m >= minSep && m > bm) { bm = m; bk = k; } }
+        if (bk < 0) break; chosen.push(pt(bk));
+      }
+    }
+    for (const c of chosen) pegs.push({ u: c[0], v: c[1] });
+  }
+  return pegs;
+}
+function pegValid(G, valid, u, v) {
+  const i = Math.floor((u - G.ox) / G.h), j = Math.floor((v - G.oy) / G.h);
+  if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) return false;
+  return !!valid[j * G.nx + i];
+}
+
+/* ================= applicazione incastri ================= */
+function rhombus(G, u, v, A, B, th, w) {
+  const c = Math.cos(th), s = Math.sin(th), out = [];
+  for (const [du, dv] of [[A * c, A * s], [-B * s, B * c], [-A * c, -A * s], [B * s, -B * c]]) {
+    const p = [0, 0, 0]; p[G.iu] = u + du; p[G.iv] = v + dv; p[G.axis] = w; out.push(p);
+  }
+  return out;
+}
+function addV(P, p) { const i = P.length / 3; P.push(p[0], p[1], p[2]); return i; }
+function addTri(P, piece, a, b, c, dir, tag) {
+  const ax = P[3 * a], ay = P[3 * a + 1], az = P[3 * a + 2];
+  const ux = P[3 * b] - ax, uy = P[3 * b + 1] - ay, uz = P[3 * b + 2] - az, vx = P[3 * c] - ax, vy = P[3 * c + 1] - ay, vz = P[3 * c + 2] - az;
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  if (nx * dir[0] + ny * dir[1] + nz * dir[2] < 0) piece.T.push(a, c, b); else piece.T.push(a, b, c);
+  piece.tag.push(tag);
+}
+function ringAt(P, G, u, v, A, B, th, w) { return rhombus(G, u, v, A, B, th, w).map(p => addV(P, p)); }
+function walls(P, piece, R0, R1, center, sgnRad, tag) {
+  for (let q = 0; q < 4; q++) {
+    const a = R0[q], b = R0[(q + 1) % 4], c = R1[(q + 1) % 4], d = R1[q];
+    const mx = (P[3 * a] + P[3 * b]) / 2 - center[0], my = (P[3 * a + 1] + P[3 * b + 1]) / 2 - center[1], mz = (P[3 * a + 2] + P[3 * b + 2]) / 2 - center[2];
+    const dir = [mx * sgnRad, my * sgnRad, mz * sgnRad];
+    addTri(P, piece, a, b, c, dir, tag); addTri(P, piece, a, c, d, dir, tag);
+  }
+}
+function face(P, piece, R, dir, tag) { addTri(P, piece, R[0], R[1], R[2], dir, tag); addTri(P, piece, R[0], R[2], R[3], dir, tag); }
+function axisVec(a, s) { const v = [0, 0, 0]; v[a] = s; return v; }
+function centerOf(G, u, v, w) { const c = [0, 0, 0]; c[G.iu] = u; c[G.iv] = v; c[G.axis] = w; return c; }
+// peg che sporge dal tappo in direzione dirOut (±1 lungo l'asse)
+function addPeg(P, piece, G, pg, J, dirOut) {
+  const D = jointDims(J), th = J.rot * Math.PI / 180, w0 = G.w0, ch = Math.min(J.ch, J.L * 0.4, D.hR * 0.6), ks = (D.hR - ch) / D.hR;
+  const R0 = ringAt(P, G, pg.u, pg.v, D.A, D.B, th, w0);
+  const R1 = ringAt(P, G, pg.u, pg.v, D.A, D.B, th, w0 + dirOut * (J.L - ch));
+  const R2 = ringAt(P, G, pg.u, pg.v, D.A * ks, D.B * ks, th, w0 + dirOut * J.L);
+  const c0 = centerOf(G, pg.u, pg.v, w0), c1 = centerOf(G, pg.u, pg.v, w0 + dirOut * (J.L - ch));
+  walls(P, piece, R0, R1, c0, 1, -2); walls(P, piece, R1, R2, c1, 1, -2);
+  face(P, piece, R2, axisVec(G.axis, dirOut), -2);
+  return R0;
+}
+// tasca che entra nel pezzo in direzione dirIn
+function addPocket(P, piece, G, pg, J, dirIn, depth) {
+  const D = jointDims(J), th = J.rot * Math.PI / 180, w0 = G.w0;
+  const R0 = ringAt(P, G, pg.u, pg.v, D.A * D.k, D.B * D.k, th, w0);
+  const R1 = ringAt(P, G, pg.u, pg.v, D.A * D.k, D.B * D.k, th, w0 + dirIn * depth);
+  walls(P, piece, R0, R1, centerOf(G, pg.u, pg.v, w0), -1, -2);
+  face(P, piece, R1, axisVec(G.axis, -dirIn), -2);
+  return R0;
+}
+function holeLoop(P, R, axis, sgn) { const [iu, iv] = frame(axis, sgn); const L = R.slice(); if (loopArea(P, L, iu, iv) > 0) L.reverse(); return L; }
+function recap(P, piece, tagVal, loops, holes, axis, sgn) {
+  const T = [], tg = [];
+  for (let t = 0; t < piece.tag.length; t++) if (piece.tag[t] !== tagVal) { T.push(piece.T[3 * t], piece.T[3 * t + 1], piece.T[3 * t + 2]); tg.push(piece.tag[t]); }
+  piece.T = T; piece.tag = tg;
+  const tri = triangulateLoops(P, loops.concat(holes.map(h => holeLoop(P, h, axis, sgn))), axis, sgn);
+  for (let i = 0; i < tri.length; i += 3) { piece.T.push(tri[i], tri[i + 1], tri[i + 2]); piece.tag.push(tagVal); }
+}
+function dowelMesh(J) {
+  const D = jointDims(J), ch = Math.min(J.ch, J.L * 0.2, D.hR * 0.6), ks = (D.hR - ch) / D.hR, P = [], pc = { T: [], tag: [] };
+  const G = { iu: 0, iv: 1, axis: 2 };
+  const R = [[ks, 0], [1, ch], [1, J.L - ch], [ks, J.L]].map(([s, z]) => ringAt(P, G, 0, 0, D.A * s, D.B * s, 0, z));
+  for (let i = 0; i < 3; i++) walls(P, pc, R[i], R[i + 1], [0, 0, (i === 0 ? 0 : i === 1 ? ch : J.L - ch)], 1, 0);
+  face(P, pc, R[0], [0, 0, -1], 0); face(P, pc, R[3], [0, 0, 1], 0);
+  return { P, T: pc.T };
+}
+function applyJoints(base, pairs, J) {
+  const P = base.P; P.length = base.baseLen;
+  const clones = new Map();
+  const cl = p => { let c = clones.get(p); if (!c) { c = { T: p.T.slice(), tag: p.tag.slice(), cell: p.cell }; clones.set(p, c); } return c; };
+  let nDowel = 0;
+  for (const pr of pairs) {
+    const valid = pr.pegs.filter(p => p.ok);
+    if (!valid.length) continue;
+    const G = pr.G, a = G.axis, N = cl(pr.N), Q = cl(pr.Q), holesN = [], holesQ = [];
+    for (const pg of valid) {
+      if (J.method === 'spine') {
+        const dep = J.L / 2 + J.extra;
+        holesN.push(addPocket(P, N, G, pg, J, -1, dep)); holesQ.push(addPocket(P, Q, G, pg, J, 1, dep)); nDowel++;
+      } else if (pr.side > 0) {
+        holesN.push(addPeg(P, N, G, pg, J, 1)); holesQ.push(addPocket(P, Q, G, pg, J, 1, J.L + J.extra));
+      } else {
+        holesQ.push(addPeg(P, Q, G, pg, J, -1)); holesN.push(addPocket(P, N, G, pg, J, -1, J.L + J.extra));
+      }
+    }
+    recap(P, N, 2 * G.cutId, G.loopsN, holesN, a, 1);
+    recap(P, Q, 2 * G.cutId + 1, G.loopsQ, holesQ, a, -1);
+  }
+  const pieces = base.pieces.map(p => clones.get(p) || p);
+  return { P, pieces, nDowel };
+}
+function buildPairs(base) {
+  const pairs = [];
+  for (const cut of base.cutList) {
+    for (const N of base.pieces) {
+      if (N.cell[cut.axis] !== cut.k) continue;
+      const qc = N.cell.slice(); qc[cut.axis] = cut.k + 1;
+      const Q = base.pieces.find(p => p.cell[0] === qc[0] && p.cell[1] === qc[1] && p.cell[2] === qc[2]);
+      if (!Q) continue;
+      if (!N.tag.includes(2 * cut.id) || !Q.tag.includes(2 * cut.id + 1)) continue;
+      pairs.push({ cut, N, Q, key: cut.axis + ':' + cut.k + ':' + N.cell.join(','), G: null, pegs: [], manual: false, side: 1 });
+    }
+  }
+  return pairs;
+}
+
+/* ================= pezzi, verifica, export ================= */
+function compact(P, T) {
+  const map = new Map(), V = [], F = new Array(T.length);
+  for (let i = 0; i < T.length; i++) { let j = map.get(T[i]); if (j === undefined) { j = V.length / 3; V.push(P[3 * T[i]], P[3 * T[i] + 1], P[3 * T[i] + 2]); map.set(T[i], j); } F[i] = j; }
+  return { V, F };
+}
+function fitCheck(sz, caps, margin) {
+  const d = sz.slice().sort((a, b) => a - b), c = caps.slice().sort((a, b) => a - b);
+  if (d.every((x, i) => x <= c[i] - margin)) return 'ok';
+  if (d.every((x, i) => x <= c[i])) return 'stretto';
+  return 'fuori';
+}
+function stlBinary(P, T, name) {
+  const n = T.length / 3, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
+  const hdr = ('INNESTO ' + (name || '')).slice(0, 79);
+  for (let i = 0; i < hdr.length; i++) dv.setUint8(i, hdr.charCodeAt(i) & 127);
+  dv.setUint32(80, n, true);
+  let o = 84;
+  for (let t = 0; t < n; t++) {
+    const a = 3 * T[3 * t], b = 3 * T[3 * t + 1], c = 3 * T[3 * t + 2];
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+    dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true); o += 12;
+    for (const q of [a, b, c]) { dv.setFloat32(o, P[q], true); dv.setFloat32(o + 4, P[q + 1], true); dv.setFloat32(o + 8, P[q + 2], true); o += 12; }
+    o += 2;
+  }
+  return new Uint8Array(buf);
+}
+let CRCT = null;
+function crc32(u8) {
+  if (!CRCT) { CRCT = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRCT[n] = c >>> 0; } }
+  let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRCT[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files) { // [{name, data:Uint8Array}]
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(h.buffer), nm, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + f.data.length;
+  }
+  const cs = cen.reduce((s, p) => s + p.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  const all = parts.concat(cen, [new Uint8Array(e.buffer)]), tot = all.reduce((s, p) => s + p.length, 0), out = new Uint8Array(tot);
+  let p = 0; for (const a of all) { out.set(a, p); p += a.length; }
+  return out;
+}
+
+return { earcut, weldSoup, parseSTL, parseOBJ, parse3MF, loadBuffer, volumeOf, openEdges, bboxOf, rotate90, frame,
+  runCuts, profile, protPenalty, autoCuts, capsAssignments, analyzePair, validMask, autoPegs, pegValid, jointDims, applyJoints, buildPairs,
+  dowelMesh, compact, fitCheck, stlBinary, zipStore, crc32 };
+})();
+
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const AX = ['X', 'Y', 'Z'], AXC = [[1, .42, .42], [.35, 1, .6], [.36, .74, 1]], AXH = ['#ff6b6b', '#5cff99', '#5cbcff'];
+const PAL = ['#4dff9a', '#5ad1ff', '#ffb547', '#ff6f91', '#b892ff', '#9be15d', '#ff8f5a', '#62e3d0', '#f2e85c', '#8fa8ff', '#e07cff', '#7fffd4'];
+const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const S = {
+  mesh: null, name: 'modello', bb: null, prof: [null, null, null], cuts: [[], [], []], prot: [], mode: 'orbit', protR: 8,
+  base: null, pairs: [], res: null, names: new Map(), sel: -1, explode: 0, selPair: 0, stale: true,
+  J: { method: 'pioli', D1: 12, D2: 7, L: 8, clr: 0.15, extra: 0.5, ch: 0.8, wall: 1.6, rot: 0, count: 'auto', side: 1 }
+};
+const status = t => { $('#status').textContent = t; };
+const tick = () => new Promise(r => setTimeout(r, 0));
+const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toLocaleString('it-IT');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let DL = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {}); } catch (e) {}
+
+/* ================= WebGL ================= */
+const cv = $('#gl'), gl = cv.getContext('webgl2', { antialias: true });
+if (!gl) status('WebGL2 non disponibile in questo browser');
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); return p; }
+const PM = gl && prog(`#version 300 es
+in vec3 p;uniform mat4 M;uniform vec3 off;out vec3 wp;
+void main(){wp=p+off;gl_Position=M*vec4(wp,1.);}`, `#version 300 es
+precision highp float;in vec3 wp;uniform vec3 col;uniform vec3 eye;uniform float dimv;out vec4 o;
+void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));vec3 v=normalize(eye-wp);if(dot(n,v)<0.)n=-n;
+vec3 l1=normalize(vec3(.45,.3,.85)),l2=normalize(vec3(-.6,-.5,.15));
+float d=max(dot(n,l1),0.)*.72+max(dot(n,l2),0.)*.28+.16;float r=pow(1.-max(dot(n,v),0.),3.);
+vec3 c=col*d+vec3(.3,1.,.55)*r*.22;o=vec4(mix(c,c*.25,dimv),1.);}`);
+const PL = gl && prog(`#version 300 es
+in vec3 p;uniform mat4 M;void main(){gl_Position=M*vec4(p,1.);}`, `#version 300 es
+precision highp float;uniform vec4 col;out vec4 o;void main(){o=col;}`);
+const cam = { yaw: -0.9, pitch: 0.55, dist: 600, tgt: [0, 0, 0], fov: 38 * Math.PI / 180 };
+let gpu = [], overlay = { tris: [], lines: [] };
+function upload(P, T) {
+  const map = new Map(), V = [], F = new Uint32Array(T.length);
+  for (let i = 0; i < T.length; i++) { let j = map.get(T[i]); if (j === undefined) { j = V.length / 3; V.push(P[3 * T[i]], P[3 * T[i] + 1], P[3 * T[i] + 2]); map.set(T[i], j); } F[i] = j; }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(PM, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, F, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, vb, ib, n: F.length };
+}
+function freeGpu() { for (const g of gpu) { gl.deleteBuffer(g.vb); gl.deleteBuffer(g.ib); gl.deleteVertexArray(g.vao); } gpu = []; }
+const lb = gl && gl.createBuffer();
+function m4mul(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function persp(f, a, n, fa) { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]); }
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function camBasis() {
+  const cp = Math.cos(cam.pitch), e = [cam.tgt[0] + cam.dist * cp * Math.cos(cam.yaw), cam.tgt[1] + cam.dist * cp * Math.sin(cam.yaw), cam.tgt[2] + cam.dist * Math.sin(cam.pitch)];
+  const f = nrm(sub(cam.tgt, e)), r = nrm(crs(f, [0, 0, 1])), u = crs(r, f);
+  return { e, f, r, u };
+}
+function viewProj() {
+  const { e, f, r, u } = camBasis();
+  const V = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dt(r, e), -dt(u, e), dt(f, e), 1]);
+  const a = cv.width / Math.max(1, cv.height);
+  return { M: m4mul(persp(cam.fov, a, cam.dist * 0.01, cam.dist * 20), V), e };
+}
+function pieceOffset(cell) {
+  if (!S.explode || !S.base) return [0, 0, 0];
+  return [cell[0] * S.explode, cell[1] * S.explode, cell[2] * S.explode];
+}
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(render); }
+function render() {
+  raf = 0; if (!gl) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+  const { M, e } = viewProj();
+  gl.useProgram(PM);
+  gl.uniformMatrix4fv(gl.getUniformLocation(PM, 'M'), false, M);
+  gl.uniform3fv(gl.getUniformLocation(PM, 'eye'), e);
+  for (const g of gpu) {
+    gl.uniform3fv(gl.getUniformLocation(PM, 'col'), g.col);
+    gl.uniform3fv(gl.getUniformLocation(PM, 'off'), g.cell ? pieceOffset(g.cell) : [0, 0, 0]);
+    gl.uniform1f(gl.getUniformLocation(PM, 'dimv'), S.sel >= 0 && g.idx !== S.sel ? 0.7 : 0);
+    gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+  }
+  gl.bindVertexArray(null);
+  gl.useProgram(PL);
+  gl.uniformMatrix4fv(gl.getUniformLocation(PL, 'M'), false, M);
+  const loc = gl.getAttribLocation(PL, 'p');
+  gl.bindBuffer(gl.ARRAY_BUFFER, lb); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  for (const o of overlay.tris) { gl.bufferData(gl.ARRAY_BUFFER, o.v, gl.DYNAMIC_DRAW); gl.uniform4fv(gl.getUniformLocation(PL, 'col'), o.c); gl.drawArrays(gl.TRIANGLES, 0, o.v.length / 3); }
+  for (const o of overlay.lines) {
+    gl.bufferData(gl.ARRAY_BUFFER, o.v, gl.DYNAMIC_DRAW); gl.uniform4fv(gl.getUniformLocation(PL, 'col'), o.c);
+    if (o.top) gl.disable(gl.DEPTH_TEST);
+    gl.drawArrays(gl.LINES, 0, o.v.length / 3);
+    gl.enable(gl.DEPTH_TEST);
+  }
+  gl.depthMask(true); gl.disableVertexAttribArray(loc);
+}
+new ResizeObserver(draw).observe(cv);
+
+function buildOverlay() {
+  overlay = { tris: [], lines: [] }; if (!S.mesh) return;
+  const bb = S.bb, pad = 0.06 * Math.max(...bb.sz);
+  const lo = bb.mn.map(v => v - pad), hi = bb.mx.map(v => v + pad);
+  if (S.stale || !S.res) for (let a = 0; a < 3; a++) {
+    const [iu, iv] = CORE.frame(a, 1);
+    for (const v of S.cuts[a]) {
+      const q = [[lo[iu], lo[iv]], [hi[iu], lo[iv]], [hi[iu], hi[iv]], [lo[iu], hi[iv]]].map(([u, w]) => { const p = [0, 0, 0]; p[iu] = u; p[iv] = w; p[a] = v; return p; });
+      const bad = S.prot.some(s => Math.abs(v - s.c[a]) < s.r);
+      const c = bad ? [1, .3, .3] : AXC[a];
+      overlay.tris.push({ v: new Float32Array([...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]]), c: [...c, .13] });
+      overlay.lines.push({ v: new Float32Array([...q[0], ...q[1], ...q[1], ...q[2], ...q[2], ...q[3], ...q[3], ...q[0]]), c: [...c, .9] });
+    }
+  }
+  for (const s of S.prot) {
+    const L = [], n = 40;
+    for (let ax = 0; ax < 3; ax++) { const [iu, iv] = CORE.frame(ax, 1); for (let i = 0; i < n; i++) for (const k of [i, i + 1]) { const t = 2 * Math.PI * k / n, p = s.c.slice(); p[iu] += s.r * Math.cos(t); p[iv] += s.r * Math.sin(t); L.push(...p); } }
+    overlay.lines.push({ v: new Float32Array(L), c: [1, .36, .36, .95], top: true });
+  }
+  if (S.res && S.sel >= 0) {
+    const pc = S.res.pieces[S.sel], b = CORE.bboxOf(S.res.P, pc.T), off = pieceOffset(pc.cell);
+    const caps = capsArr(), order = [0, 1, 2].sort((x, y) => b.sz[x] - b.sz[y]), cs = caps.slice().sort((x, y) => x - y), dim = [0, 0, 0];
+    order.forEach((ax, i) => { dim[ax] = cs[i]; });
+    const o = b.mn.map((v, i) => v + off[i] - (dim[i] - b.sz[i]) / 2), E = [];
+    const C = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [o[0] + (i & 1 ? dim[0] : 0), o[1] + (i & 2 ? dim[1] : 0), o[2] + (i & 4 ? dim[2] : 0)]);
+    for (const [i, j] of [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) E.push(...C[i], ...C[j]);
+    overlay.lines.push({ v: new Float32Array(E), c: [1, .71, .28, .85] });
+  }
+}
+function fitView(kind) {
+  if (!S.bb) return;
+  const bb = S.bb, ext = Math.max(...bb.sz) + (S.res ? S.explode * 4 : 0);
+  cam.tgt = bb.mn.map((v, i) => (v + bb.mx[i]) / 2 + (S.res && S.explode ? S.explode * maxCell(i) / 2 : 0));
+  const asp = cv.clientWidth / Math.max(1, cv.clientHeight); cam.dist = ext * 1.9 / Math.min(1, asp * 1.15) + 10;
+  if (kind === 'top') { cam.pitch = 1.55; cam.yaw = -Math.PI / 2; } else if (kind === 'front') { cam.pitch = 0.02; cam.yaw = -Math.PI / 2; } else if (kind === 'iso') { cam.pitch = 0.55; cam.yaw = -0.9; }
+  draw();
+}
+function maxCell(i) { let m = 0; if (S.res) for (const p of S.res.pieces) m = Math.max(m, p.cell[i]); return m; }
+
+/* ================= interazione vista ================= */
+const ptr = new Map(); let downAt = null, moved = false, pinch0 = 0;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); downAt = { x: e.clientX, y: e.clientY }; moved = false; if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
+cv.addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) moved = true;
+  if (ptr.size === 1) {
+    if (p.b === 2 || p.sh) pan(dx, dy); else { cam.yaw -= dx * 0.008; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch + dy * 0.008)); }
+  } else if (ptr.size === 2) {
+    const [a, b] = [...ptr.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y);
+    p.x = e.clientX; p.y = e.clientY;
+    const [a2, b2] = [...ptr.values()], d1 = Math.hypot(a2.x - b2.x, a2.y - b2.y);
+    if (d0 > 0) cam.dist *= d0 / d1; pan(dx / 2, dy / 2); draw(); return;
+  }
+  p.x = e.clientX; p.y = e.clientY; draw();
+});
+const endPtr = e => {
+  const had = ptr.has(e.pointerId); ptr.delete(e.pointerId);
+  if (had && !moved && ptr.size === 0 && S.mode === 'prot' && e.type === 'pointerup') pickProtect(e);
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist *= Math.exp(e.deltaY * 0.0012); draw(); }, { passive: false });
+function pan(dx, dy) { const { r, u } = camBasis(), k = cam.dist * 0.0016; for (let i = 0; i < 3; i++) cam.tgt[i] += (-r[i] * dx + u[i] * dy) * k; }
+function pickProtect(e) {
+  if (!S.mesh) return;
+  const rc = cv.getBoundingClientRect(), x = ((e.clientX - rc.left) / rc.width) * 2 - 1, y = 1 - ((e.clientY - rc.top) / rc.height) * 2;
+  const { e: o, f, r, u } = camBasis(), t = Math.tan(cam.fov / 2), a = rc.width / rc.height;
+  const d = nrm([0, 1, 2].map(i => f[i] + r[i] * x * t * a + u[i] * y * t));
+  const P = S.mesh.P, T = S.mesh.T; let best = Infinity;
+  for (let i = 0; i < T.length; i += 3) {
+    const A = 3 * T[i], B = 3 * T[i + 1], C = 3 * T[i + 2];
+    const e1 = [P[B] - P[A], P[B + 1] - P[A + 1], P[B + 2] - P[A + 2]], e2 = [P[C] - P[A], P[C + 1] - P[A + 1], P[C + 2] - P[A + 2]];
+    const pv = crs(d, e2), det = dt(e1, pv); if (Math.abs(det) < 1e-12) continue;
+    const tv = [o[0] - P[A], o[1] - P[A + 1], o[2] - P[A + 2]], uu = dt(tv, pv) / det; if (uu < 0 || uu > 1) continue;
+    const qv = crs(tv, e1), vv = dt(d, qv) / det; if (vv < 0 || uu + vv > 1) continue;
+    const tt = dt(e2, qv) / det; if (tt > 0 && tt < best) best = tt;
+  }
+  if (best === Infinity) { status('nessuna superficie sotto il tocco'); return; }
+  S.prot.push({ c: [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best], r: S.protR });
+  protChanged();
+}
+function protChanged() {
+  $('#protList').innerHTML = S.prot.length ? S.prot.map((s, i) => `<div class="it" data-i="${i}"><span class="sw" style="background:var(--red)"></span><span>Dettaglio ${i + 1} · ${s.c.map(v => fmt(v, 0)).join(', ')} · r ${fmt(s.r, 0)} mm</span><button class="btn" data-del="${i}" style="min-height:30px;padding:2px 9px">×</button></div>`).join('') : '<span class="note">Nessun dettaglio protetto.</span>';
+  drawProfiles(); buildOverlay(); draw(); cutWarn();
+}
+$('#protList').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) { S.prot.splice(+b.dataset.del, 1); protChanged(); } });
+
+/* ================= modello ================= */
+async function loadModel(name, buf) {
+  status('lettura ' + name + '…'); await tick();
+  try {
+    const m = await CORE.loadBuffer(name, buf);
+    S.name = name.replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '_') || 'modello';
+    setMesh(m);
+  } catch (err) { status('errore: ' + err.message); }
+}
+function setMesh(m) {
+  S.mesh = m; S.prot = []; S.base = null; S.res = null; S.pairs = []; S.sel = -1;
+  meshChanged(true);
+}
+function meshChanged(runAuto) {
+  const m = S.mesh;
+  S.bb = CORE.bboxOf(m.P, m.T);
+  S.prof = [0, 1, 2].map(a => CORE.profile(m.P, m.T, a));
+  const nt = m.T.length / 3;
+  let info = `<b class="ok">${esc(S.name)}</b> · ${nt.toLocaleString('it-IT')} triangoli<br>${S.bb.sz.map(v => fmt(v)).join(' × ')} mm`;
+  if (m.open) info += `<div class="warn">Mesh non chiusa: ${m.open} spigoli aperti o non-manifold. I tappi di taglio potrebbero avere difetti: conviene riparare prima (Bambu Studio → Ripara).</div>`;
+  if (m.flipped) info += `<div class="note">Normali invertite: orientamento corretto senza toccare la geometria.</div>`;
+  if (m.degen) info += `<div class="note">${m.degen} triangoli degeneri (area nulla) ignorati.</div>`;
+  if (Math.max(...S.bb.sz) < 5) info += `<div class="warn">Il modello è molto piccolo: forse è in metri o pollici. Le unità sono interpretate in mm.</div>`;
+  $('#minfo').innerHTML = info;
+  if (runAuto) autoCut(); else { invalidate(); }
+  protChanged();
+  showOriginal(); fitView('iso');
+  status('modello caricato');
+}
+function showOriginal() { if (!gl) return; freeGpu(); const g = upload(S.mesh.P, S.mesh.T); g.col = hex('#8fbf9c'); g.idx = -1; gpu = [g]; buildOverlay(); draw(); }
+$('#file').addEventListener('change', async e => { const f = e.target.files[0]; if (f) await loadModel(f.name, await f.arrayBuffer()); e.target.value = ''; });
+const view = $('#view');
+['dragenter', 'dragover'].forEach(t => view.addEventListener(t, e => { e.preventDefault(); $('#drop').classList.add('show'); }));
+['dragleave', 'drop'].forEach(t => view.addEventListener(t, e => { e.preventDefault(); $('#drop').classList.remove('show'); }));
+view.addEventListener('drop', async e => { const f = e.dataTransfer.files[0]; if (f) await loadModel(f.name, await f.arrayBuffer()); });
+document.querySelectorAll('[data-rot]').forEach(b => b.addEventListener('click', () => { if (!S.mesh) return; CORE.rotate90(S.mesh, +b.dataset.rot); S.prot = []; meshChanged(true); }));
+function demoMesh() {
+  const nu = 360, nv = 120, P = [], T = [], R = 230, r = 62;
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const u = 2 * Math.PI * i / nu, v = 2 * Math.PI * j / nv;
+    const w = 1 + 0.12 * Math.sin(5 * u) * Math.cos(v) + 0.05 * Math.sin(23 * u + 3 * v) * Math.max(0, Math.sin(v));
+    P.push((R + r * w * Math.cos(v)) * Math.cos(u), (R + r * w * Math.cos(v)) * Math.sin(u) * 0.8, r * 1.3 * w * Math.sin(v) + 1.3 * r);
+  }
+  const id = (i, j) => (i % nu) * nv + (j % nv);
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = id(i, j), b = id(i + 1, j), c = id(i + 1, j + 1), d = id(i, j + 1); T.push(a, b, c, a, c, d); }
+  const soup = new Float32Array(T.length * 3); for (let i = 0; i < T.length; i++) for (let k = 0; k < 3; k++) soup[3 * i + k] = P[3 * T[i] + k];
+  const m = CORE.weldSoup(soup); m.open = CORE.openEdges(m.T); return m;
+}
+$('#demo').addEventListener('click', () => { S.name = 'anello_prova'; setMesh(demoMesh()); });
+
+/* ================= tagli ================= */
+function capsArr() { return [+$('#capX').value || 256, +$('#capY').value || 256, +$('#capZ').value || 260]; }
+function margin() { return Math.max(0, +$('#margin').value || 0); }
+function pegAllow() { return S.J.method === 'pioli' ? S.J.L : 0; }
+function autoCut() {
+  if (!S.mesh) return;
+  const r = CORE.autoCuts(S.prof, capsArr(), margin(), pegAllow(), S.prot, 15);
+  if (!r) { status('impossibile trovare tagli validi: riduci le zone protette'); return; }
+  S.cuts = r.cuts.map(a => a.slice());
+  invalidate(); status(`tagli automatici: ${r.count} pezzi`);
+}
+function limits() {
+  const caps = capsArr(), m = margin(), pa = pegAllow(); let best = null;
+  for (const asg of CORE.capsAssignments(caps)) {
+    const lim = asg.map(c => c - m - pa); let viol = 0;
+    for (let a = 0; a < 3; a++) viol += segs(a).filter(s => s > lim[a]).length;
+    if (!best || viol < best.viol) best = { lim, viol };
+  }
+  return best.lim;
+}
+function segs(a) { const pr = S.prof[a]; if (!pr) return []; const xs = [pr.mn, ...S.cuts[a].slice().sort((x, y) => x - y), pr.mx]; const o = []; for (let i = 1; i < xs.length; i++) o.push(xs[i] - xs[i - 1]); return o; }
+function invalidate() {
+  S.stale = true; $('#gen').classList.add('stale');
+  if (S.res) { S.res = null; S.base = null; S.sel = -1; if (S.mesh) showOriginal(); renderPieces(); }
+  drawProfiles(); buildOverlay(); draw(); cutWarn();
+}
+function cutWarn() {
+  if (!S.mesh) return;
+  const lim = limits(), msg = [];
+  for (let a = 0; a < 3; a++) {
+    if (segs(a).some(s => s > lim[a])) msg.push(`asse ${AX[a]}: un tratto supera ${fmt(lim[a])} mm`);
+    for (const v of S.cuts[a]) if (S.prot.some(s => Math.abs(v - s.c[a]) < s.r)) msg.push(`taglio ${AX[a]} a ${fmt(v)} attraversa un dettaglio protetto`);
+  }
+  $('#cutwarn').textContent = msg.join(' · ');
+}
+$('#auto').addEventListener('click', autoCut);
+$('#clear').addEventListener('click', () => { S.cuts = [[], [], []]; invalidate(); });
+['#capX', '#capY', '#capZ', '#margin'].forEach(s => $(s).addEventListener('input', () => { drawProfiles(); cutWarn(); if (S.res) renderPieces(); }));
+$('#profs').innerHTML = [0, 1, 2].map(a => `<div class="prof"><div class="hd"><span style="color:${AXH[a]}">asse ${AX[a]}</span><span id="pinfo${a}" class="note" style="margin:0"></span><span class="pm"><button class="btn" data-pm="${a}" data-d="-1">−</button><button class="btn" data-pm="${a}" data-d="1">+</button></span></div><canvas id="pc${a}"></canvas></div>`).join('');
+document.querySelectorAll('[data-pm]').forEach(b => b.addEventListener('click', () => {
+  const a = +b.dataset.pm, pr = S.prof[a]; if (!pr) return;
+  const n = S.cuts[a].length + (+b.dataset.d); if (n < 0) return;
+  S.cuts[a] = []; for (let i = 1; i <= n; i++) S.cuts[a].push(pr.mn + (pr.mx - pr.mn) * i / (n + 1));
+  invalidate();
+}));
+function drawProfiles() {
+  const lim = S.mesh ? limits() : [0, 0, 0];
+  for (let a = 0; a < 3; a++) {
+    const c = $('#pc' + a), pr = S.prof[a], dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = c.width = Math.round(c.clientWidth * dpr), H = c.height = Math.round(68 * dpr), g = c.getContext('2d');
+    g.clearRect(0, 0, W, H); if (!pr) continue;
+    const X = x => (x - pr.mn) / (pr.mx - pr.mn || 1) * (W - 2) + 1;
+    const vals = Array.from(pr.cost).sort((p, q) => p - q), top = Math.max(0.5, vals[Math.floor(vals.length * 0.96)]);
+    for (const s of S.prot) { const x0 = X(s.c[a] - s.r), x1 = X(s.c[a] + s.r); g.fillStyle = 'rgba(255,93,93,.28)'; g.fillRect(x0, 0, x1 - x0, H); }
+    g.beginPath(); g.moveTo(X(pr.mn), H);
+    for (let j = 0; j <= pr.N; j++) g.lineTo(X(pr.mn + j * pr.step), H - 4 - Math.min(1, pr.cost[j] / top) * (H - 22));
+    g.lineTo(X(pr.mx), H); g.closePath(); g.fillStyle = 'rgba(77,255,154,.16)'; g.fill(); g.strokeStyle = 'rgba(77,255,154,.6)'; g.lineWidth = dpr; g.stroke();
+    const xs = [pr.mn, ...S.cuts[a].slice().sort((p, q) => p - q), pr.mx];
+    g.font = `${11 * dpr}px Courier New`; g.textAlign = 'center'; g.textBaseline = 'top';
+    for (let i = 1; i < xs.length; i++) {
+      const len = xs[i] - xs[i - 1], bad = len > lim[a];
+      g.fillStyle = bad ? '#ff5d5d' : '#2f6b45'; g.fillRect(X(xs[i - 1]) + 1, 2, X(xs[i]) - X(xs[i - 1]) - 2, 3 * dpr);
+      const mid = (X(xs[i]) + X(xs[i - 1])) / 2;
+      if (X(xs[i]) - X(xs[i - 1]) > 44 * dpr) { g.fillStyle = bad ? '#ff5d5d' : '#cfe8d6'; g.fillText(fmt(len, 0), mid, 6 * dpr); }
+    }
+    for (const v of S.cuts[a]) {
+      const x = X(v), bad = S.prot.some(s => Math.abs(v - s.c[a]) < s.r);
+      g.strokeStyle = bad ? '#ff5d5d' : AXH[a]; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+      g.fillStyle = g.strokeStyle; g.fillRect(x - 4 * dpr, H - 10 * dpr, 8 * dpr, 10 * dpr);
+    }
+    $('#pinfo' + a).textContent = `${S.cuts[a].length} tagli · max ${fmt(lim[a], 0)} mm`;
+  }
+}
+for (let a = 0; a < 3; a++) {
+  const c = $('#pc' + a); let drag = -1, lastTap = 0, lastX = 0;
+  const toX = e => { const pr = S.prof[a], r = c.getBoundingClientRect(); return pr.mn + (e.clientX - r.left) / r.width * (pr.mx - pr.mn); };
+  const near = e => { const pr = S.prof[a], r = c.getBoundingClientRect(); let bi = -1, bd = 14; S.cuts[a].forEach((v, i) => { const px = (v - pr.mn) / (pr.mx - pr.mn) * r.width + r.left; const d = Math.abs(px - e.clientX); if (d < bd) { bd = d; bi = i; } }); return bi; };
+  c.addEventListener('pointerdown', e => {
+    if (!S.prof[a]) return; c.setPointerCapture(e.pointerId);
+    const now = performance.now(), i = near(e);
+    if (now - lastTap < 380 && Math.abs(e.clientX - lastX) < 20) {
+      if (i >= 0) S.cuts[a].splice(i, 1); else S.cuts[a].push(toX(e));
+      lastTap = 0; drag = -1; invalidate(); return;
+    }
+    lastTap = now; lastX = e.clientX; drag = i;
+  });
+  c.addEventListener('pointermove', e => {
+    if (drag < 0) return; const pr = S.prof[a];
+    S.cuts[a][drag] = Math.max(pr.mn + 1, Math.min(pr.mx - 1, toX(e)));
+    S.stale = true; drawProfiles(); buildOverlay(); draw();
+  });
+  const up = () => { if (drag >= 0) { drag = -1; invalidate(); } };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+}
+
+/* ================= incastri ================= */
+const JF = { D1: '#jD1', D2: '#jD2', L: '#jL', clr: '#jclr', extra: '#jextra', ch: '#jch', wall: '#jwall', rot: '#jrot' };
+function readJ() {
+  for (const k in JF) { const v = parseFloat($(JF[k]).value); if (isFinite(v)) S.J[k] = v; }
+  S.J.D1 = Math.max(S.J.D1, 2); S.J.D2 = Math.max(S.J.D2, 1.5); S.J.L = Math.max(S.J.L, 1);
+  S.J.count = $('#jcount').value; S.J.side = +$('#jside').value;
+}
+function methodNote() {
+  $('#methodNote').textContent = S.J.method === 'pioli'
+    ? 'Un pezzo riceve i pioli a base rombica sulla faccia tagliata, quello accanto i fori corrispondenti con il gioco impostato. Il rombo impedisce la rotazione.'
+    : 'Entrambi i pezzi ricevono fori a rombo; le spine si stampano a parte (nello ZIP con il numero di copie). Nessuna sporgenza: le facce di taglio restano piane e si stampano bene a contatto col piatto.';
+  $('#jside').disabled = S.J.method !== 'pioli';
+}
+document.querySelectorAll('#method button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#method button').forEach(x => x.classList.toggle('on', x === b));
+  S.J.method = b.dataset.m; methodNote(); drawProfiles(); cutWarn(); jointsChanged();
+}));
+let jt = 0;
+function jointsChanged() { readJ(); clearTimeout(jt); jt = setTimeout(() => { if (S.base) refreshJoints(); }, 250); }
+Object.values(JF).concat(['#jcount', '#jside']).forEach(s => $(s).addEventListener('input', jointsChanged));
+$('#jL').addEventListener('input', () => { drawProfiles(); cutWarn(); });
+
+async function generate() {
+  if (!S.mesh) return;
+  readJ();
+  const btn = $('#gen'); btn.disabled = true;
+  try {
+    status('taglio in corso…'); await tick();
+    const t0 = performance.now();
+    const old = new Map(S.pairs.filter(p => p.manual).map(p => [p.key + '@' + p.cut.value, p.pegs]));
+    S.base = CORE.runCuts(S.mesh, S.cuts);
+    S.pairs = CORE.buildPairs(S.base);
+    for (let i = 0; i < S.pairs.length; i++) {
+      const p = S.pairs[i];
+      if (i % 3 === 0) { status(`analisi sezioni ${i + 1}/${S.pairs.length}…`); await tick(); }
+      p.G = CORE.analyzePair(S.base.P, p.cut, p.N, p.Q);
+      const o = old.get(p.key + '@' + p.cut.value); if (o) { p.manual = true; p.pegs = o.map(q => ({ u: q.u, v: q.v })); }
+    }
+    const order = S.base.pieces.map((p, i) => i).sort((i, j) => { const a = S.base.pieces[i].cell, b = S.base.pieces[j].cell; return a[2] - b[2] || a[1] - b[1] || a[0] - b[0]; });
+    S.names = new Map(); order.forEach((pi, k) => S.names.set(S.base.pieces[pi], 'P' + String(k + 1).padStart(2, '0')));
+    S.stale = false; $('#gen').classList.remove('stale'); S.sel = -1;
+    refreshJoints();
+    const warn = S.base.open ? ` · ${S.base.open} contorni aperti cuciti (mesh non chiusa)` : '';
+    status(`${S.base.pieces.length} pezzi in ${fmt((performance.now() - t0) / 1000)} s${warn}`);
+    fitView();
+  } catch (err) { console.error(err); status('errore: ' + err.message); }
+  btn.disabled = false;
+}
+$('#gen').addEventListener('click', generate);
+const vcache = new Map();
+function refreshJoints() {
+  if (!S.base) return;
+  readJ(); vcache.clear();
+  for (const p of S.pairs) {
+    if (!p.G) { p.pegs = []; continue; }
+    p.side = S.J.side;
+    const vm = validOf(p);
+    if (!p.manual) p.pegs = CORE.autoPegs(p.G, S.J, vm).map(q => ({ ...q, ok: true }));
+    else for (const q of p.pegs) q.ok = CORE.pegValid(p.G, vm, q.u, q.v);
+  }
+  S.res = CORE.applyJoints(S.base, S.pairs, S.J);
+  S.res.pieces.forEach((pc, i) => { pc.name = S.names.get(S.base.pieces[i]); });
+  showPieces(); renderPieces(); fillPairs(); drawSection(); buildOverlay(); draw();
+}
+function validOf(p) { let v = vcache.get(p); if (!v) { v = CORE.validMask(p.G, S.J, p.side); vcache.set(p, v); } return v; }
+function showPieces() {
+  if (!gl) return; freeGpu();
+  S.res.pieces.forEach((pc, i) => { const g = upload(S.res.P, pc.T); g.col = hex(PAL[i % PAL.length]); g.cell = pc.cell; g.idx = i; gpu.push(g); });
+}
+function renderPieces() {
+  const box = $('#pieces');
+  if (!S.res) { box.innerHTML = '<span class="note">Premi GENERA PEZZI.</span>'; $('#dl').disabled = true; $('#dlNote').textContent = ''; return; }
+  const caps = capsArr(), m = margin(); let nbad = 0;
+  box.innerHTML = S.res.pieces.map((pc, i) => [pc, i]).sort((x, y) => x[0].name < y[0].name ? -1 : 1).map(([pc, i]) => {
+    const b = CORE.bboxOf(S.res.P, pc.T), f = CORE.fitCheck(b.sz, caps, m); pc.fit = f; pc.sz = b.sz; if (f === 'fuori') nbad++;
+    const lab = f === 'ok' ? '<span class="tag ok">entra</span>' : f === 'stretto' ? '<span class="tag" style="color:var(--amb)">al limite</span>' : '<span class="tag bad">troppo grande</span>';
+    return `<div class="it${i === S.sel ? ' sel' : ''}" data-p="${i}"><span class="sw" style="background:${PAL[i % PAL.length]}"></span><span>${pc.name} · ${b.sz.map(v => fmt(v)).join(' × ')} mm · ${(pc.T.length / 3).toLocaleString('it-IT')} tri</span>${lab}</div>`;
+  }).join('');
+  const np = S.pairs.reduce((s, p) => s + p.pegs.filter(q => q.ok).length, 0), nz = S.pairs.filter(p => p.G && !p.pegs.some(q => q.ok)).length;
+  $('#dl').disabled = false;
+  $('#dlNote').innerHTML = `${S.res.pieces.length} pezzi · ${np} ${S.J.method === 'spine' ? 'spine' : 'pioli'}` + (nz ? ` · <span style="color:var(--amb)">${nz} sezioni senza incastro (troppo sottili)</span>` : '') + (nbad ? ` · <span class="bad">${nbad} pezzi non entrano nel volume</span>` : '');
+}
+$('#pieces').addEventListener('click', e => { const it = e.target.closest('[data-p]'); if (!it) return; const i = +it.dataset.p; S.sel = S.sel === i ? -1 : i; renderPieces(); buildOverlay(); draw(); });
+$('#explode').addEventListener('input', e => { S.explode = +e.target.value; buildOverlay(); draw(); });
+$('#protR').addEventListener('input', e => { S.protR = +e.target.value; $('#protRv').textContent = S.protR + ' mm'; });
+const setMode = m => { S.mode = m; $('#mOrbit').classList.toggle('on', m === 'orbit'); $('#mProt').classList.toggle('on', m === 'prot'); if (m === 'prot' && S.explode) { S.explode = 0; $('#explode').value = 0; buildOverlay(); draw(); } status(m === 'prot' ? 'tocca il modello sul dettaglio da proteggere' : 'pronto'); };
+$('#mOrbit').addEventListener('click', () => setMode('orbit')); $('#mProt').addEventListener('click', () => setMode('prot'));
+$('#vFit').addEventListener('click', () => fitView()); $('#vTop').addEventListener('click', () => fitView('top')); $('#vFront').addEventListener('click', () => fitView('front')); $('#vIso').addEventListener('click', () => fitView('iso'));
+
+/* ================= editor sezioni ================= */
+function pairLabel(p) { return `${AX[p.cut.axis]}${p.cut.k + 1} a ${fmt(p.cut.value)} mm · ${S.names.get(p.N)} ↔ ${S.names.get(p.Q)}`; }
+function fillPairs() {
+  const sel = $('#pairSel'), list = S.pairs.filter(p => p.G);
+  if (S.selPair >= list.length) S.selPair = 0;
+  sel.innerHTML = list.map((p, i) => `<option value="${i}">${esc(pairLabel(p))} · ${p.pegs.filter(q => q.ok).length}${p.manual ? ' · manuale' : ''}</option>`).join('') || '<option>nessuna sezione</option>';
+  sel.value = S.selPair;
+}
+$('#pairSel').addEventListener('change', e => { S.selPair = +e.target.value; drawSection(); });
+function curPair() { return S.pairs.filter(p => p.G)[S.selPair]; }
+let secTf = null;
+function drawSection() {
+  const c = $('#sec'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = c.width = Math.round(c.clientWidth * dpr), H = c.height = Math.round(c.clientHeight * dpr), g = c.getContext('2d');
+  g.clearRect(0, 0, W, H); const p = curPair();
+  if (!p) { $('#pairInfo').textContent = ''; return; }
+  const G = p.G, vm = validOf(p), sw = G.nx * G.h, shh = G.ny * G.h, sc = Math.min(W / sw, H / shh) * 0.94;
+  const ox = (W - sw * sc) / 2, oy = (H - shh * sc) / 2;
+  secTf = { G, sc, ox, oy, H, dpr };
+  const X = u => ox + (u - G.ox) * sc, Y = v => H - (oy + (v - G.oy) * sc);
+  const img = g.createImageData(G.nx, G.ny);
+  for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) {
+    const k = j * G.nx + i, o = 4 * ((G.ny - 1 - j) * G.nx + i);
+    if (vm[k]) { img.data[o] = 30; img.data[o + 1] = 120; img.data[o + 2] = 70; img.data[o + 3] = 255; }
+    else if (G.inside[k]) { img.data[o] = 22; img.data[o + 1] = 40; img.data[o + 2] = 30; img.data[o + 3] = 255; }
+  }
+  const tmp = document.createElement('canvas'); tmp.width = G.nx; tmp.height = G.ny; tmp.getContext('2d').putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = false; g.drawImage(tmp, ox, oy, sw * sc, shh * sc);
+  g.strokeStyle = '#cfe8d6'; g.lineWidth = 1.2 * dpr; g.beginPath();
+  for (let s = 0; s < G.segs.length; s += 4) { g.moveTo(X(G.segs[s]), Y(G.segs[s + 1])); g.lineTo(X(G.segs[s + 2]), Y(G.segs[s + 3])); }
+  g.stroke();
+  const D = CORE.jointDims(S.J), th = S.J.rot * Math.PI / 180;
+  for (const q of p.pegs) {
+    const rh = (A, B) => { const cs = Math.cos(th), sn = Math.sin(th); return [[A * cs, A * sn], [-B * sn, B * cs], [-A * cs, -A * sn], [B * sn, -B * cs]]; };
+    for (const [A, B, fill] of [[D.A * D.k, D.B * D.k, false], [D.A, D.B, true]]) {
+      g.beginPath(); rh(A, B).forEach(([du, dv], i) => { const x = X(q.u + du), y = Y(q.v + dv); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath();
+      if (fill) { g.fillStyle = q.ok ? '#4dff9a' : '#ff5d5d'; g.fill(); } else { g.strokeStyle = q.ok ? '#ffb547' : '#ff5d5d'; g.lineWidth = dpr; g.stroke(); }
+    }
+  }
+  const [iu, iv] = [G.iu, G.iv];
+  g.fillStyle = '#6f8a76'; g.font = `${11 * dpr}px Courier New`; g.textAlign = 'left'; g.textBaseline = 'bottom';
+  g.fillText(`→ ${AX[iu]}   ↑ ${AX[iv]}   (vista da +${AX[G.axis]})`, 6 * dpr, H - 4 * dpr);
+  const ok = p.pegs.filter(q => q.ok).length, area = G.labArea.reduce((s, x) => s + x, 0);
+  $('#pairInfo').textContent = `${ok} incastri · sezione ${fmt(area / 100, 1)} cm² · ${p.manual ? 'manuale' : 'auto'}`;
+}
+$('#sec').addEventListener('pointerup', e => {
+  const p = curPair(); if (!p || !secTf) return;
+  const r = $('#sec').getBoundingClientRect(), { G, sc, ox, oy, H, dpr } = secTf;
+  const px = (e.clientX - r.left) * dpr, py = (e.clientY - r.top) * dpr;
+  const u = G.ox + (px - ox) / sc, v = G.oy + (H - py - oy) / sc;
+  const D = CORE.jointDims(S.J);
+  const hit = p.pegs.findIndex(q => Math.hypot(q.u - u, q.v - v) < D.rOut);
+  if (!p.manual) { p.manual = true; p.pegs = p.pegs.filter(q => q.ok); }
+  if (hit >= 0) p.pegs.splice(hit, 1);
+  else { if (!CORE.pegValid(G, validOf(p), u, v)) { status('punto fuori dalla zona valida: parete troppo sottile o troppo vicino al bordo'); return; } p.pegs.push({ u, v, ok: true }); }
+  refreshJoints();
+});
+$('#pairAuto').addEventListener('click', () => { const p = curPair(); if (!p) return; p.manual = false; refreshJoints(); });
+new ResizeObserver(() => { drawSection(); drawProfiles(); }).observe($('.panel'));
+
+/* ================= export ================= */
+async function saveFile(name, data) {
+  if (DL) {
+    try { await DL.save({ filename: name, data: new Blob([data]) }); status('salvato: ' + name); return; }
+    catch (err) { if (err && err.code === 'declined') { status('download annullato'); return; } if (err && err.code === 'rate_limited') { status('attendi un momento e riprova'); return; } }
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/zip' })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status('salvato: ' + name);
+  } catch (err) { status('il download non è disponibile in questa vista'); }
+}
+$('#dl').addEventListener('click', async () => {
+  if (!S.res) return;
+  status('preparo lo ZIP…'); await tick();
+  const files = [], enc = new TextEncoder(), caps = capsArr(), lines = [];
+  lines.push(`INNESTO — ${S.name}`, `Stampante: ${caps.join(' x ')} mm, margine ${margin()} mm`, `Incastro: ${S.J.method === 'pioli' ? 'pioli a rombo' : 'spine separate a rombo'} · diagonali ${S.J.D1} x ${S.J.D2} mm · lunghezza ${S.J.L} mm · gioco ${S.J.clr} mm per lato`, '', 'PEZZI (cella = posizione nella griglia X,Y,Z):');
+  S.res.pieces.forEach((pc, i) => {
+    const fn = `${S.name}_${pc.name}_x${pc.cell[0]}y${pc.cell[1]}z${pc.cell[2]}.stl`;
+    files.push({ name: fn, data: CORE.stlBinary(S.res.P, pc.T, pc.name) });
+    lines.push(`${pc.name}  cella ${pc.cell.join(',')}  ${pc.sz.map(v => v.toFixed(1)).join(' x ')} mm  ${pc.fit === 'fuori' ? 'NON ENTRA' : pc.fit === 'stretto' ? 'al limite' : 'ok'}`);
+  });
+  lines.push('', 'TAGLI:');
+  for (const c of S.base.cutList) lines.push(`${AX[c.axis]}${c.k + 1} a ${c.value.toFixed(3)} mm`);
+  if (S.J.method === 'spine' && S.res.nDowel) {
+    const dm = CORE.dowelMesh(S.J);
+    files.push({ name: `spina_rombo_stampane_${S.res.nDowel}.stl`, data: CORE.stlBinary(dm.P, dm.T, 'spina') });
+    lines.push('', `SPINE: stampane ${S.res.nDowel} (+ qualche ricambio). Stampale sdraiate su una faccia laterale per avere le linee di strato lungo la spina.`);
+  }
+  lines.push('', 'NOTE DI STAMPA:', '- I file sono nelle coordinate originali: in Bambu Studio usa "Appoggia su faccia" e appoggia la faccia di taglio piana sul piatto quando possibile.', '- Le facce con i fori stampano bene sul piatto; le facce con i pioli vanno rivolte verso l\'alto.', '- Prova prima una coppia: se l\'incastro è duro aumenta il gioco di 0,05 mm, se è lasco riducilo.');
+  files.push({ name: 'LEGGIMI.txt', data: enc.encode(lines.join('\r\n')) });
+  await saveFile(`${S.name}_innesto.zip`, CORE.zipStore(files));
+});
+
+methodNote();
+S.name = 'anello_prova'; setMesh(demoMesh());
+}
+
+</script>
+</body>
+</html>
